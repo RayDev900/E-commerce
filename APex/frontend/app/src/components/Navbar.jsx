@@ -15,6 +15,7 @@ import {
   Keyboard,
   Trash2,
 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 
 /* ------------------------------------------------------------------ */
 /*  Datos                                                              */
@@ -92,10 +93,14 @@ export default function Navbar({
   onRemoveItem = () => {},
   freeShippingFrom = 5000,
 }) {
+  const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+
+  const profileHref = user ? "/perfil" : "/login?redirect=/perfil";
+  const favoritesHref = user ? "/perfil?tab=favoritos" : "/login?redirect=%2Fperfil%3Ftab%3Dfavoritos";
 
   const searchRef = useRef(null);
   const megaRef = useRef(null);
@@ -272,7 +277,7 @@ export default function Navbar({
 
             {/* Acciones */}
             <div className="ml-auto flex items-center gap-0.5 md:ml-0">
-              <Link to="/favoritos" aria-label="Favoritos" className={`${iconBtn} hidden sm:block`}>
+              <Link to={favoritesHref} aria-label="Favoritos" className={`${iconBtn} hidden sm:block`}>
                 <Heart size={22} />
                 {wishlistCount > 0 && (
                   <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-sale px-1 text-[10px] font-bold">
@@ -281,7 +286,7 @@ export default function Navbar({
                 )}
               </Link>
 
-              <Link to="/perfil" aria-label="Mi perfil" className={iconBtn}>
+              <Link to={profileHref} aria-label="Mi perfil" className={iconBtn}>
                 <User size={22} />
               </Link>
 
@@ -376,7 +381,7 @@ export default function Navbar({
         </div>
 
         <Link
-          to="/favoritos"
+          to={favoritesHref}
           onClick={closeAll}
           className="flex items-center gap-3 border-t border-white/10 px-7 py-4 text-slate-200 hover:text-tech"
         >
