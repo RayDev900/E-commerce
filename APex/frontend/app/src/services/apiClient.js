@@ -5,6 +5,8 @@ let refreshPromise = null;
 
 export const setAccessToken = (token) => { accessToken = token; };
 
+export const getAccessToken = () => accessToken;
+
 async function parse(res) {
   if (res.status === 204) return null;
   const text = await res.text();
@@ -30,11 +32,14 @@ export async function refreshSession() {
 }
 
 export async function request(path, options = {}, retry = true) {
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+
   const res = await fetch(`${API_URL}${path}`, {
     credentials: 'include',
     ...options,
     headers: {
-      'Content-Type': 'application/json',
+      // Con FormData el navegador pone el boundary; no fijar Content-Type manualmente
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
       ...options.headers,
     },

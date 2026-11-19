@@ -1,15 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, Cpu, Headphones, Keyboard, Leaf, Monitor, Mouse } from "lucide-react";
-
-/* ------------------------------------------------------------------ */
-/*  Datos                                                              */
-/*                                                                     */
-/*  Cada categoría toma un color de la paleta. `on` es el color del    */
-/*  texto cuando la tarjeta se rellena al hacer hover (blanco o tinta, */
-/*  según el contraste). Los valores de respaldo en var() evitan que   */
-/*  falte un color si Tailwind no emite esa variable del tema.         */
-/* ------------------------------------------------------------------ */
+import pcTitan from "../../../assets/pc.png" ;
+import gpuRtx from "../../../assets/grafica.png" ;
 
 const WHITE = "#ffffff";
 const INK = "var(--color-ink, #0f172a)";
@@ -26,68 +19,6 @@ const small = [
 const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/* ------------------------------------------------------------------ */
-/*  Ilustraciones de las dos tarjetas grandes                          */
-/* ------------------------------------------------------------------ */
-
-function MiniFan({ cx, cy, r, color = "#22d3ee", dur = 2.4, reverse = false }) {
-  const blades = Array.from({ length: 6 }, (_, i) => i * 60);
-  return (
-    <g>
-      <circle cx={cx} cy={cy} r={r} fill="#0b1020" stroke={color} strokeOpacity=".75" strokeWidth="1.6" />
-      <g className="cat-spin" style={{ animationDuration: `${dur}s`, animationDirection: reverse ? "reverse" : "normal" }}>
-        <circle cx={cx} cy={cy} r={r} fill="transparent" />
-        {blades.map((a) => (
-          <ellipse
-            key={a}
-            cx={cx}
-            cy={cy - r * 0.5}
-            rx={r * 0.18}
-            ry={r * 0.36}
-            transform={`rotate(${a} ${cx} ${cy}) rotate(26 ${cx} ${cy - r * 0.5})`}
-            fill={color}
-            fillOpacity=".8"
-          />
-        ))}
-      </g>
-      <circle cx={cx} cy={cy} r={r * 0.2} fill="#151b2e" stroke={color} strokeWidth="1.2" />
-    </g>
-  );
-}
-
-function PcArt() {
-  return (
-    <svg viewBox="0 0 200 260" className="h-full w-auto" aria-hidden>
-      <rect x="8" y="8" width="184" height="244" rx="16" fill="#0b1020" stroke="#22d3ee" strokeOpacity=".45" strokeWidth="1.5" />
-      <MiniFan cx={64} cy={66} r={36} />
-      <MiniFan cx={136} cy={66} r={36} reverse />
-      <rect x="72" y="124" width="56" height="56" rx="14" fill="#151b2e" stroke="#22d3ee" strokeWidth="1.4" />
-      <circle cx="100" cy="152" r="16" fill="#0b1020" stroke="#2563eb" strokeWidth="2" className="cat-pulse" />
-      <rect x="24" y="196" width="152" height="32" rx="8" fill="#151b2e" stroke="#22d3ee" strokeOpacity=".5" />
-      <MiniFan cx={56} cy={212} r={11} dur={1.8} />
-      <MiniFan cx={88} cy={212} r={11} dur={1.8} reverse />
-      <rect x="118" y="209" width="46" height="5" rx="2.5" fill="#f97316" className="cat-pulse" />
-      <path d="M34 10 L110 10 L62 250 L12 250 Z" fill="#fff" fillOpacity=".05" />
-    </svg>
-  );
-}
-
-function GpuArt() {
-  return (
-    <svg viewBox="0 0 260 110" className="h-full w-auto" aria-hidden>
-      <rect x="6" y="10" width="236" height="78" rx="13" fill="#0b1020" fillOpacity=".55" stroke="#fff" strokeOpacity=".4" strokeWidth="1.5" />
-      <rect x="22" y="16" width="204" height="4" rx="2" fill="#f97316" className="cat-pulse" />
-      <MiniFan cx={74} cy={52} r={27} color="#22d3ee" dur={1.9} />
-      <MiniFan cx={162} cy={52} r={27} color="#22d3ee" dur={1.9} reverse />
-      <rect x="40" y="88" width="112" height="9" rx="2" fill="#f97316" fillOpacity=".85" />
-      {[46, 56, 66, 76, 86, 96, 106, 116, 126, 136, 146].map((x) => (
-        <line key={x} x1={x} y1="90" x2={x} y2="96" stroke="#0b1020" strokeWidth="1.5" />
-      ))}
-      <rect x="236" y="22" width="14" height="54" rx="3" fill="#fff" fillOpacity=".25" />
-    </svg>
-  );
-}
 
 /* ------------------------------------------------------------------ */
 /*  Sección                                                            */
@@ -205,7 +136,7 @@ export default function Category() {
             <div
               aria-hidden
               className="absolute inset-0 -z-10"
-              style={{ background: "radial-gradient(60% 60% at 78% 58%, rgba(34,211,238,.22), transparent 70%), radial-gradient(40% 40% at 0% 0%, rgba(37,99,235,.28), transparent 70%)" }}
+              style={{ background: "radial-gradient(55% 70% at 76% 52%, rgba(34,211,238,.38), transparent 70%), radial-gradient(40% 40% at 0% 0%, rgba(37,99,235,.28), transparent 70%)" }}
             />
             <div className="flex h-full flex-col justify-between">
               <div className="max-w-[55%]">
@@ -222,8 +153,17 @@ export default function Category() {
                 <ArrowRight size={18} className="transition-transform group-hover:translate-x-1.5" />
               </span>
             </div>
-            <div className="art absolute bottom-4 right-4 top-6 w-[38%] sm:right-8" aria-hidden>
-              <PcArt />
+            <div className="art absolute -bottom-3 -right-2 -top-4 w-[52%] sm:right-0" aria-hidden>
+              <img
+                src={pcTitan}
+                alt=""
+                width={520}
+                height={490}
+                loading="lazy"
+                draggable={false}
+                className="h-full w-full select-none object-contain object-right"
+                style={{ filter: "drop-shadow(0 0 26px rgba(34,211,238,.5)) saturate(1.25) brightness(1.1)" }}
+              />
             </div>
           </Link>
 
@@ -236,7 +176,7 @@ export default function Category() {
             <div
               aria-hidden
               className="absolute inset-0 -z-10"
-              style={{ background: "radial-gradient(55% 90% at 85% 40%, rgba(255,255,255,.22), transparent 70%)" }}
+              style={{ background: "radial-gradient(50% 95% at 80% 45%, rgba(255,255,255,.4), transparent 70%)" }}
             />
             <div className="flex h-full flex-col justify-between">
               <div>
@@ -248,9 +188,18 @@ export default function Category() {
                 <ArrowRight size={16} className="transition-transform group-hover:translate-x-1.5" />
               </span>
             </div>
-            <div className="art absolute bottom-3 right-5 top-5 w-[52%]" aria-hidden>
+            <div className="art absolute -bottom-4 -right-3 -top-5 w-[62%]" aria-hidden>
               <div className="flex h-full items-center justify-end">
-                <GpuArt />
+                <img
+                  src={gpuRtx}
+                  alt=""
+                  width={640}
+                  height={420}
+                  loading="lazy"
+                  draggable={false}
+                  className="h-full w-full select-none object-contain object-right"
+                  style={{ filter: "drop-shadow(0 0 24px rgba(216,180,254,.65)) saturate(1.3) brightness(1.15)" }}
+                />
               </div>
             </div>
           </Link>

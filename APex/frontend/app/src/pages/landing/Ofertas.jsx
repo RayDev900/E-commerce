@@ -10,7 +10,7 @@ import { featured, fmt } from "./ProductSection";
 
 // La oferta destacada sale de `featured`, para que precio y descuento
 // coincidan con el carrusel y con la página de detalle.
-const DEAL_ID = "titan-obsidian-x";
+const DEAL_ID = "a1000000-0000-4000-8000-000000000001";
 const DEAL_TOTAL_UNITS = 20; // unidades que entraron en la promoción
 
 // "Hasta -X%" por categoría. Cada mosaico lleva al catálogo con ese filtro.

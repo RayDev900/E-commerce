@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import pcTitan from "../../../assets/pc.png";
 
 /* ------------------------------------------------------------------ */
 /*  Utilidades                                                         */
@@ -196,143 +198,19 @@ function AirflowParticles() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Ilustración: case de PC con ventiladores y refrigeración líquida   */
-/* ------------------------------------------------------------------ */
-
-function Fan({ cx, cy, r, dur = 2.4, reverse = false }) {
-  const blades = Array.from({ length: 7 }, (_, i) => i * (360 / 7));
-  return (
-    <g>
-      <circle cx={cx} cy={cy} r={r} fill="#0b1020" stroke="#22d3ee" strokeOpacity=".7" strokeWidth="2" />
-      <g
-        className="hp-spin"
-        style={{ animationDuration: `${dur}s`, animationDirection: reverse ? "reverse" : "normal" }}
-      >
-        {/* círculo invisible: fija el centro de rotación */}
-        <circle cx={cx} cy={cy} r={r} fill="transparent" />
-        {blades.map((a) => (
-          <ellipse
-            key={a}
-            cx={cx}
-            cy={cy - r * 0.5}
-            rx={r * 0.17}
-            ry={r * 0.36}
-            transform={`rotate(${a} ${cx} ${cy}) rotate(28 ${cx} ${cy - r * 0.5})`}
-            fill="#22d3ee"
-            fillOpacity=".75"
-          />
-        ))}
-      </g>
-      <circle cx={cx} cy={cy} r={r * 0.22} fill="#151b2e" stroke="#22d3ee" strokeWidth="1.5" />
-    </g>
-  );
-}
-
-function PcCase() {
-  return (
-    <svg
-      viewBox="0 0 400 480"
-      className="h-full w-full"
-      role="img"
-      aria-label="Ilustración del Titan Obsidian X con refrigeración líquida y ventiladores girando"
-    >
-      <defs>
-        <radialGradient id="hp-floor" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#22d3ee" stopOpacity=".35" />
-          <stop offset="100%" stopColor="#22d3ee" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="hp-glare" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#fff" stopOpacity=".09" />
-          <stop offset="100%" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id="hp-led" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#22d3ee" />
-          <stop offset="100%" stopColor="#2563eb" />
-        </linearGradient>
-        <filter id="hp-glow" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="4" result="b" />
-          <feMerge>
-            <feMergeNode in="b" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-
-      {/* reflejo en el piso */}
-      <ellipse cx="200" cy="462" rx="170" ry="16" fill="url(#hp-floor)" className="hp-pulse" />
-
-      {/* estructura del case */}
-      <rect x="20" y="20" width="360" height="432" rx="22" fill="#0b1020" stroke="#22d3ee" strokeOpacity=".35" strokeWidth="1.5" />
-
-      {/* componentes que "encienden" al cargar (con brillo) */}
-      <g className="hp-poweron" filter="url(#hp-glow)">
-        {/* radiador superior + 3 ventiladores */}
-        <rect x="44" y="44" width="312" height="82" rx="10" fill="#151b2e" stroke="#22d3ee" strokeOpacity=".25" />
-        <Fan cx={100} cy={85} r={32} dur={2.2} />
-        <Fan cx={200} cy={85} r={32} dur={2.2} />
-        <Fan cx={300} cy={85} r={32} dur={2.2} />
-
-        {/* tubos con flujo de líquido */}
-        {["M185 185 C185 155 100 160 100 126", "M215 185 C215 155 300 160 300 126"].map((d) => (
-          <g key={d} fill="none" strokeLinecap="round">
-            <path d={d} stroke="#0b1020" strokeWidth="9" />
-            <path d={d} stroke="#22d3ee" strokeOpacity=".25" strokeWidth="6" />
-            <path d={d} stroke="#22d3ee" strokeWidth="3" strokeDasharray="6 10" className="hp-flow" />
-          </g>
-        ))}
-
-        {/* bloque CPU / bomba */}
-        <rect x="170" y="185" width="60" height="60" rx="14" fill="#151b2e" stroke="#22d3ee" strokeWidth="1.5" />
-        <circle cx="200" cy="215" r="18" fill="#0b1020" stroke="#2563eb" strokeWidth="2" className="hp-pulse" />
-
-        {/* RAM con LED naranja */}
-        {[252, 264, 276].map((x) => (
-          <g key={x}>
-            <rect x={x} y="178" width="7" height="76" rx="2" fill="#1e293b" />
-            <rect x={x} y="178" width="7" height="10" rx="2" fill="#f97316" className="hp-pulse" />
-          </g>
-        ))}
-
-        {/* ventilador trasero */}
-        <Fan cx={322} cy={215} r={22} dur={2.8} reverse />
-
-        {/* GPU */}
-        <rect x="44" y="290" width="312" height="72" rx="12" fill="#151b2e" stroke="#22d3ee" strokeOpacity=".5" />
-        <rect x="56" y="296" width="288" height="3" rx="1.5" fill="url(#hp-led)" className="hp-pulse" />
-        <Fan cx={120} cy={331} r={26} dur={1.8} />
-        <Fan cx={208} cy={331} r={26} dur={1.8} reverse />
-
-        {/* fuente de poder */}
-        <rect x="44" y="388" width="312" height="50" rx="10" fill="#0f1528" stroke="#22d3ee" strokeOpacity=".15" />
-        {[70, 86, 102, 118, 134, 150].map((x) => (
-          <line key={x} x1={x} y1="402" x2={x} y2="424" stroke="#22d3ee" strokeOpacity=".2" strokeWidth="2" />
-        ))}
-        <circle cx="330" cy="413" r="4" fill="#f97316" className="hp-pulse" />
-      </g>
-
-      {/* textos sin filtro, para que se lean nítidos */}
-      <g className="hp-poweron">
-        <text x="200" y="218" textAnchor="middle" fontSize="8" fontWeight="700" fill="#fff">7800X3D</text>
-        <text x="270" y="328" fontSize="14" fontWeight="700" fill="#fff">RTX 4090</text>
-        <text x="270" y="344" fontSize="9" fill="#94a3b8">24 GB GDDR6X</text>
-      </g>
-
-      {/* brillo diagonal del vidrio */}
-      <path d="M70 22 L210 22 L120 450 L28 450 Z" fill="url(#hp-glare)" />
-    </svg>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /*  Componente principal                                               */
 /* ------------------------------------------------------------------ */
 
 export default function HeroTitan({
   price = 84999,
-  onBuy = () => {},
-  onCustomBuild = () => {},
-  onDetails = () => {},
+  onBuy,
+  onCustomBuild,
+  onDetails,
 }) {
+  const navigate = useNavigate();
+  const buy = onBuy ?? (() => navigate("/catalogo"));
+  const customBuild = onCustomBuild ?? (() => navigate("/contact?asunto=pc-a-medida"));
+  const details = onDetails ?? (() => navigate("/catalogo"));
   const fps = useCountUp(184);
   const temp = useCountUp(54, 1400, 1100);
   const tiltRef = useRef(null);
@@ -432,13 +310,13 @@ export default function HeroTitan({
             {/* CTAs */}
             <div className="mt-9 flex flex-wrap items-center gap-3">
               <button
-                onClick={onBuy}
+                onClick={buy}
                 className="rounded-lg bg-primary px-7 py-3.5 font-semibold text-white transition-colors hover:bg-primary-hover active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tech"
               >
                 Comprar ahora
               </button>
               <button
-                onClick={onCustomBuild}
+                onClick={customBuild}
                 className="rounded-lg border border-white/20 px-7 py-3.5 font-semibold text-white transition-colors hover:border-tech hover:text-tech active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tech"
               >
                 Armar mi PC a medida
@@ -470,7 +348,15 @@ export default function HeroTitan({
             onMouseLeave={resetTilt}
             className="relative mx-auto aspect-[5/6] w-full max-w-md transition-transform duration-200 ease-out will-change-transform"
           >
-            <PcCase />
+            <img
+              src={pcTitan}
+              alt="Titan Obsidian X: case con vidrio templado, refrigeración líquida e iluminación cian"
+              width={520}
+              height={490}
+              fetchPriority="high"
+              draggable={false}
+              className="hp-poweron h-full w-full select-none object-contain"
+            />
           </div>
 
           {/* Ficha del producto: sólida, jerarquía clara */}
@@ -489,7 +375,7 @@ export default function HeroTitan({
             <div className="mt-3 flex items-end justify-between border-t border-white/10 pt-3">
               <p className="text-2xl font-bold tabular-nums">${fmt(price)}</p>
               <button
-                onClick={onDetails}
+                onClick={details}
                 className="text-sm font-semibold text-tech underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tech"
               >
                 Ver ficha técnica

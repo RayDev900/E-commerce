@@ -2,75 +2,12 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, Cpu, Heart, ImageOff, ShoppingCart } from "lucide-react";
 
-/* ------------------------------------------------------------------ */
-/*  Normalización de datos de la API                                   */
-/*                                                                     */
-/*  ProductosSection ya NO consume la API. Estas utilidades se         */
-/*  mantienen porque CatalogoPage las importa para dar forma a los     */
-/*  productos que sí vienen del backend.                               */
-/* ------------------------------------------------------------------ */
+import { useFavoritesMaybe } from "../../context/FavoritesContext";
+import { fmt, normalize, toList, toneFor } from "../../utils/products";
 
-function parseSpecs(raw) {
-  let specs = raw;
-  if (typeof specs === "string") {
-    try {
-      specs = JSON.parse(specs);
-    } catch {
-      return [];
-    }
-  }
-  if (Array.isArray(specs)) {
-    return specs
-      .map((s) => [s.key ?? s.name ?? s.label, s.value])
-      .filter(([k, v]) => k && v != null);
-  }
-  if (specs && typeof specs === "object") return Object.entries(specs).filter(([, v]) => v != null && v !== "");
-  return [];
-}
-
-function normalize(p) {
-  const old = p.compare_price ?? p.old_price ?? p.original_price ?? null;
-  const img = p.image ?? p.image_url ?? p.images?.[0]?.url ?? p.images?.[0] ?? null;
-  return {
-    id: p.id,
-    slug: p.slug ?? String(p.id),
-    name: p.name ?? p.title ?? "Producto",
-    price: Number(p.price) || 0,
-    oldPrice: old != null ? Number(old) : null,
-    stock: p.stock ?? p.quantity ?? null,
-    image: typeof img === "string" ? img : null,
-    categoryId: p.category_id ?? p.category?.id ?? null,
-    categorySlug: p.category_slug ?? p.category?.slug ?? null,
-    categoryName:
-      p.category_name ?? p.category?.name ?? (typeof p.category === "string" ? p.category : null),
-    specs: parseSpecs(p.specs),
-  };
-}
-
-export const toList = (data) =>
-  (Array.isArray(data) ? data : data?.products ?? data?.data ?? []).map(normalize);
-
-/* ------------------------------------------------------------------ */
-/*  Utilidades                                                         */
-/* ------------------------------------------------------------------ */
-
-export const fmt = (n) => new Intl.NumberFormat("es-DO").format(n);
-
-// Cada categoría toma un color de la paleta (estable según su id o nombre)
-const TONES = [
-  "var(--color-primary, #2563eb)",
-  "var(--color-accent, #f97316)",
-  "var(--color-tech, #22d3ee)",
-  "var(--color-gaming, #7c3aed)",
-  "var(--color-sale, #e11d48)",
-  "var(--color-eco, #10b981)",
-];
-export const toneFor = (key) => {
-  const s = String(key ?? "x");
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return TONES[h % TONES.length];
-};
+// Las utilidades viven en utils/products.js; se re-exportan aquí para que los
+// imports existentes (CatalogoPage, ProductoDetallePage, etc.) sigan funcionando.
+export { fmt, normalize, toList, toneFor };
 
 /* ------------------------------------------------------------------ */
 /*  Tarjeta de producto (también la usa CatalogoPage)                  */
@@ -81,6 +18,10 @@ export const toneFor = (key) => {
 /* ------------------------------------------------------------------ */
 
 export function ProductCard({ product, index, wished, onToggleWish, onAdd }) {
+  // Con FavoritesProvider el corazón es global (y se sincroniza con la API); sin él usa las props
+  const favs = useFavoritesMaybe();
+  const isWished = favs ? favs.has(product.id) : wished;
+  const handleWish = () => (favs ? favs.toggle(product) : onToggleWish?.(product));
   const [broken, setBroken] = useState(false);
   const [added, setAdded] = useState(false);
 
@@ -153,14 +94,14 @@ export function ProductCard({ product, index, wished, onToggleWish, onAdd }) {
         {/* Favoritos */}
         <button
           type="button"
-          onClick={() => onToggleWish(product)}
-          aria-pressed={wished}
-          aria-label={wished ? `Quitar ${name} de favoritos` : `Guardar ${name} en favoritos`}
+          onClick={handleWish}
+          aria-pressed={isWished}
+          aria-label={isWished ? `Quitar ${name} de favoritos` : `Guardar ${name} en favoritos`}
           className={`absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full border bg-surface/90 transition hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-            wished ? "border-sale text-sale" : "border-border text-muted hover:text-sale"
+            isWished ? "border-sale text-sale" : "border-border text-muted hover:text-sale"
           }`}
         >
-          <Heart size={18} fill={wished ? "currentColor" : "none"} />
+          <Heart size={18} fill={isWished ? "currentColor" : "none"} />
         </button>
       </div>
 
@@ -343,51 +284,104 @@ function MonitorArt() {
 
 export const featured = [
   {
-    id: "titan-obsidian-x",
+    id: "a1000000-0000-4000-8000-000000000001",
     slug: "titan-obsidian-x",
     name: "Titan Obsidian X",
     categoryName: "PC Armada",
+    categorySlug: "pcs-armadas",
     tone: "var(--color-tech, #22d3ee)",
     price: 84999,
-    oldPrice: null,
+    oldPrice: 94999,
     stock: 8,
-    specs: [["GPU", "RTX 4090"], ["CPU", "Ryzen 7 7800X3D"], ["RAM", "32 GB DDR5"]],
+    rating: 4.9,
+    reviews: 64,
+    description:
+      "Equipo ensamblado a mano con refrigeración líquida de ciclo cerrado y 72 horas de pruebas de estrés. Pensado para jugar en 4K Ultra y trabajar con cargas pesadas sin que la temperatura se dispare.",
+    specs: [
+      ["GPU", "RTX 4090"],
+      ["CPU", "Ryzen 7 7800X3D"],
+      ["RAM", "32 GB DDR5"],
+      ["Almacenamiento", "2 TB Gen5 NVMe"],
+      ["Refrigeración", "Líquida de ciclo cerrado"],
+      ["Pruebas", "72 horas de estrés"],
+    ],
+    options: [
+      { name: "Memoria RAM", values: [{ label: "32 GB", delta: 0 }, { label: "64 GB", delta: 9000 }] },
+      { name: "Almacenamiento", values: [{ label: "2 TB", delta: 0 }, { label: "4 TB", delta: 11000 }] },
+    ],
     art: <PcArt />,
   },
   {
-    id: "rtx-4090-24gb",
+    id: "a1000000-0000-4000-8000-000000000002",
     slug: "nvidia-geforce-rtx-4090",
     name: "NVIDIA GeForce RTX 4090 24 GB",
     categoryName: "Tarjetas GPU",
+    categorySlug: "gpu",
     tone: "var(--color-gaming, #7c3aed)",
     price: 119999,
-    oldPrice: null,
+    oldPrice: 129999,
     stock: 12,
-    specs: [["Arquitectura", "Ada"], ["Memoria", "24 GB GDDR6X"], ["Resolución", "4K Ultra"]],
+    rating: 4.8,
+    reviews: 41,
+    description:
+      "La tarjeta más potente de la generación Ada. Ray tracing y DLSS para mantener tasas de cuadros altas en 4K Ultra, con memoria de sobra para edición, render y modelos de IA.",
+    specs: [
+      ["Arquitectura", "Ada"],
+      ["Memoria", "24 GB GDDR6X"],
+      ["Resolución", "4K Ultra"],
+      ["Interfaz", "PCIe 4.0 x16"],
+      ["Salidas", "HDMI 2.1 y DisplayPort 1.4a"],
+    ],
+    options: [{ name: "Garantía", values: [{ label: "3 años", delta: 0 }, { label: "5 años", delta: 2500 }] }],
     art: <GpuArt />,
   },
   {
-    id: "ryzen-7-7800x3d",
+    id: "a1000000-0000-4000-8000-000000000003",
     slug: "amd-ryzen-7-7800x3d",
     name: "AMD Ryzen 7 7800X3D",
     categoryName: "Procesadores",
+    categorySlug: "procesadores",
     tone: "var(--color-primary, #2563eb)",
     price: 24999,
     oldPrice: 27999,
     stock: 20,
-    specs: [["Núcleos", "8 núcleos"], ["Socket", "AM5"], ["Caché", "3D V-Cache"]],
+    rating: 4.9,
+    reviews: 87,
+    description:
+      "Procesador de 8 núcleos con tecnología 3D V-Cache, hecho para juegos. Mucha caché cerca de los núcleos significa más cuadros por segundo y mejores mínimos, con un consumo contenido.",
+    specs: [
+      ["Núcleos", "8 núcleos"],
+      ["Socket", "AM5"],
+      ["Caché", "3D V-Cache"],
+      ["Hilos", "16"],
+      ["TDP", "120 W"],
+      ["Memoria", "DDR5"],
+    ],
+    options: [{ name: "Garantía", values: [{ label: "3 años", delta: 0 }, { label: "5 años", delta: 1500 }] }],
     art: <CpuArt />,
   },
   {
-    id: "monitor-oled-240",
+    id: "a1000000-0000-4000-8000-000000000004",
     slug: "monitor-oled-27-240hz",
     name: 'Monitor OLED 27" 240 Hz',
     categoryName: "Monitores OLED",
+    categorySlug: "monitores",
     tone: "var(--color-sale, #e11d48)",
     price: 42999,
-    oldPrice: null,
+    oldPrice: 49999,
     stock: 3,
-    specs: [["Panel", "OLED"], ["Frecuencia", "240 Hz"], ["Respuesta", "0.03 ms"]],
+    rating: 4.7,
+    reviews: 29,
+    description:
+      "Negros perfectos y colores intensos en un panel OLED de respuesta casi instantánea. 240 Hz para que cada movimiento se vea fluido, tanto en competitivo como en juegos cinematográficos.",
+    specs: [
+      ["Panel", "OLED"],
+      ["Frecuencia", "240 Hz"],
+      ["Respuesta", "0.03 ms"],
+      ["Tamaño", '27"'],
+      ["Resolución", "2560 x 1440"],
+    ],
+    options: [{ name: "Garantía", values: [{ label: "3 años", delta: 0 }, { label: "5 años", delta: 3500 }] }],
     art: <MonitorArt />,
   },
 ];
@@ -413,9 +407,9 @@ export default function ProductosSection({
   products = featured,
   onAddToCart = () => {},
   onToggleWishlist = () => {},
-  wishlist = new Set(),
 }) {
   const [active, setActive] = useState(0);
+  const [wished, setWished] = useState(() => new Set());
   const drag = useRef({ x: 0, down: false, moved: false });
 
   const n = products.length;
@@ -432,7 +426,14 @@ export default function ProductosSection({
   const current = products[active];
   const currentTone = current.tone ?? toneFor(current.categoryId ?? current.categoryName);
 
-  const toggleWish = (product) => onToggleWishlist(product, !wishlist.has(product.id));
+  const toggleWish = (product) =>
+    setWished((prev) => {
+      const next = new Set(prev);
+      const on = !next.has(product.id);
+      on ? next.add(product.id) : next.delete(product.id);
+      onToggleWishlist(product, on);
+      return next;
+    });
 
   // Deslizar con el dedo o el mouse
   const onPointerDown = (e) => {
@@ -546,7 +547,7 @@ export default function ProductosSection({
                     <ProductCard
                       product={p}
                       index={i}
-                      wished={wishlist.has(p.id)}
+                      wished={wished.has(p.id)}
                       onToggleWish={toggleWish}
                       onAdd={onAddToCart}
                     />

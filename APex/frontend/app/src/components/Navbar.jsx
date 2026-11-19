@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Menu,
   X,
@@ -8,24 +8,25 @@ import {
   Heart,
   ShoppingCart,
   ChevronDown,
-  Truck,
   Cpu,
   Monitor,
   Laptop,
   Keyboard,
   Trash2,
+  AlertCircle,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useCart } from "../context/CartContext";
+import { useFavorites } from "../context/FavoritesContext";
 
 /* ------------------------------------------------------------------ */
-/*  Datos                                                              */
+/*  Datos                                                             */
 /* ------------------------------------------------------------------ */
 
 const links = [
   { to: "/", label: "Inicio", end: true },
   { to: "/catalogo", label: "Catálogo", mega: true },
   { to: "/ofertas", label: "Ofertas", sale: true },
-  { to: "/armar-pc", label: "Armar mi PC" },
   { to: "/contact", label: "Contacto" },
 ];
 
@@ -39,7 +40,7 @@ const categories = [
 const fmt = (n) => new Intl.NumberFormat("es-DO").format(n);
 
 /* ------------------------------------------------------------------ */
-/*  Piezas pequeñas                                                    */
+/*  Piezas pequeñas                                                   */
 /* ------------------------------------------------------------------ */
 
 const desktopLink = ({ isActive }) =>
@@ -84,18 +85,24 @@ function SearchBox({ inputRef, className = "" }) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Navbar                                                             */
+/*  Navbar                                                            */
 /* ------------------------------------------------------------------ */
 
 export default function Navbar({
-  cartItems = [], // [{ id, name, price, qty }]
-  wishlistCount = 0,
-  onRemoveItem = () => {},
   freeShippingFrom = 5000,
 }) {
   const { user } = useAuth();
+  const { count: wishlistCount } = useFavorites();
+  const {
+    items: cartItems,
+    subtotal,
+    removeItem,
+    error: cartError,
+    clearError,
+  } = useCart();
+  const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [cartOpen, setCartOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(() => location.pathname === "/carrito");
   const [megaOpen, setMegaOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -106,7 +113,8 @@ export default function Navbar({
   const megaRef = useRef(null);
 
   const count = cartItems.reduce((n, i) => n + i.qty, 0);
-  const subtotal = cartItems.reduce((s, i) => s + i.price * i.qty, 0);
+  const missing = Math.max(freeShippingFrom - subtotal, 0);
+  const progress = Math.min((subtotal / freeShippingFrom) * 100, 100);
   const closeAll = () => {
     setMenuOpen(false);
     setCartOpen(false);
@@ -152,9 +160,6 @@ export default function Navbar({
     };
   }, [menuOpen, cartOpen]);
 
-  const missing = Math.max(freeShippingFrom - subtotal, 0);
-  const progress = Math.min((subtotal / freeShippingFrom) * 100, 100);
-
   return (
     <>
       <style>{`
@@ -171,7 +176,7 @@ export default function Navbar({
           }`}
         >
           <p className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-2 px-4 text-xs sm:text-sm">
-            <Truck size={16} className="text-tech" aria-hidden />
+            <TruckIcon size={16} className="text-tech" aria-hidden />
             Envío gratis en compras desde ${fmt(freeShippingFrom)}
           </p>
         </div>
@@ -191,8 +196,7 @@ export default function Navbar({
               aria-label="Abrir menú"
               aria-expanded={menuOpen}
               aria-controls="mobile-menu"
-              className={`${iconBtn} -ml-2 md:hidden`}
-            >
+              className={`${iconBtn} -ml-2 md:hidden`}>
               <Menu size={24} />
             </button>
 
@@ -213,21 +217,18 @@ export default function Navbar({
                         onMouseEnter={() => setMegaOpen(true)}
                         aria-expanded={megaOpen}
                         aria-haspopup="true"
-                        className="flex items-center gap-1 py-2 text-sm font-medium text-slate-200 transition-colors hover:text-tech focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tech"
-                      >
+                        className="flex items-center gap-1 py-2 text-sm font-medium text-slate-200 transition-colors hover:text-tech focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tech">
                         {label}
                         <ChevronDown
                           size={16}
-                          className={`transition-transform duration-200 ${megaOpen ? "rotate-180" : ""}`}
-                        />
+                          className={`transition-transform duration-200 ${megaOpen ? "rotate-180" : ""}`} />
                       </button>
 
                       <div
                         onMouseLeave={() => setMegaOpen(false)}
                         className={`absolute left-0 top-full w-[26rem] pt-3 transition-all duration-200 ${
                           megaOpen ? "visible translate-y-0 opacity-100" : "invisible -translate-y-2 opacity-0"
-                        }`}
-                      >
+                        }`}>
                         <div className="rounded-2xl border border-white/10 bg-dark-surface p-3 shadow-2xl shadow-black/50">
                           <div className="grid grid-cols-2 gap-1">
                             {categories.map(({ slug, label: l, desc, icon: Icon }) => (
@@ -235,8 +236,7 @@ export default function Navbar({
                                 key={slug}
                                 to={`/catalogo?categoria=${slug}`}
                                 onClick={closeAll}
-                                className="group flex gap-3 rounded-xl p-3 transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-tech"
-                              >
+                                className="group flex gap-3 rounded-xl p-3 transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-tech">
                                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/15 text-tech transition group-hover:bg-primary group-hover:text-white">
                                   <Icon size={20} />
                                 </span>
@@ -250,8 +250,7 @@ export default function Navbar({
                           <Link
                             to="/catalogo"
                             onClick={closeAll}
-                            className="mt-2 block rounded-xl bg-white/5 px-4 py-2.5 text-center text-sm font-semibold text-tech transition hover:bg-white/10"
-                          >
+                            className="mt-2 block rounded-xl bg-white/5 px-4 py-2.5 text-center text-sm font-semibold text-tech transition hover:bg-white/10">
                             Ver todo el catálogo
                           </Link>
                         </div>
@@ -262,8 +261,9 @@ export default function Navbar({
                       to={to}
                       end={end}
                       className={(s) =>
-                        sale ? `${desktopLink(s)} !text-accent hover:!text-accent-hover after:!bg-accent` : desktopLink(s)
-                      }
+                        sale
+                          ? `${desktopLink(s)} !text-accent hover:!text-accent-hover after:!bg-accent`
+                          : desktopLink(s)}
                     >
                       {label}
                     </NavLink>
@@ -295,14 +295,12 @@ export default function Navbar({
                 onClick={() => setCartOpen(true)}
                 aria-label={`Abrir carrito, ${count} productos`}
                 aria-haspopup="dialog"
-                className={iconBtn}
-              >
+                className={iconBtn}>
                 <ShoppingCart size={22} />
                 {count > 0 && (
                   <span
                     key={count}
-                    className="nb-bump absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-white"
-                  >
+                    className="nb-bump absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-white">
                     {count}
                   </span>
                 )}
@@ -317,11 +315,27 @@ export default function Navbar({
         </nav>
       </header>
 
+      {/* Aviso de error del carrito (p. ej. stock insuficiente o sin sesión) */}
+      {cartError && (
+        <div role="alert" className="fixed bottom-4 right-4 z-[70] flex max-w-sm items-start gap-3 rounded-xl border border-danger/30 bg-surface p-4 shadow-2xl shadow-black/30">
+          <AlertCircle size={20} className="mt-0.5 shrink-0 text-danger" />
+          <p className="text-sm leading-snug text-ink">{cartError}</p>
+          <button
+            type="button"
+            onClick={clearError}
+            aria-label="Descartar aviso"
+            className="shrink-0 rounded-lg p-1 text-muted transition hover:bg-light hover:text-ink"
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
+
       {/* Fondo oscuro de los drawers */}
       <div
         onClick={closeAll}
         aria-hidden
-        className={`fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity duration-300 ${
+        className={`fixed inset-0 z-50 bg-black/60 transition-opacity duration-300 ${
           menuOpen || cartOpen ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
@@ -354,8 +368,7 @@ export default function Navbar({
                   className={({ isActive }) =>
                     `block rounded-lg px-4 py-3 font-medium transition hover:bg-dark-surface ${
                       sale ? "text-accent" : isActive ? "text-tech" : "text-slate-200"
-                    }`
-                  }
+                    }`}
                 >
                   {label}
                 </NavLink>
@@ -370,8 +383,7 @@ export default function Navbar({
                 <Link
                   to={`/catalogo?categoria=${slug}`}
                   onClick={closeAll}
-                  className="flex items-center gap-3 rounded-lg px-4 py-3 text-slate-200 transition hover:bg-dark-surface hover:text-tech"
-                >
+                  className="flex items-center gap-3 rounded-lg px-4 py-3 text-slate-200 transition hover:bg-dark-surface hover:text-tech">
                   <Icon size={18} className="text-tech" />
                   {label}
                 </Link>
@@ -383,8 +395,7 @@ export default function Navbar({
         <Link
           to={favoritesHref}
           onClick={closeAll}
-          className="flex items-center gap-3 border-t border-white/10 px-7 py-4 text-slate-200 hover:text-tech"
-        >
+          className="flex items-center gap-3 border-t border-white/10 px-7 py-4 text-slate-200 hover:text-tech">
           <Heart size={18} /> Favoritos {wishlistCount > 0 && `(${wishlistCount})`}
         </Link>
       </aside>
@@ -414,8 +425,7 @@ export default function Navbar({
               <Link
                 to="/catalogo"
                 onClick={closeAll}
-                className="mt-6 inline-block rounded-xl bg-primary px-6 py-3 font-semibold transition hover:bg-primary-hover"
-              >
+                className="mt-6 inline-block rounded-xl bg-primary px-6 py-3 font-semibold transition hover:bg-primary-hover">
                 Explorar el catálogo
               </Link>
             </div>
@@ -453,10 +463,9 @@ export default function Navbar({
                   <p className="font-semibold tabular-nums">${fmt(item.price * item.qty)}</p>
                   <button
                     type="button"
-                    onClick={() => onRemoveItem(item.id)}
+                    onClick={() => removeItem(item.id)}
                     aria-label={`Quitar ${item.name}`}
-                    className="rounded-lg p-2 text-slate-400 transition hover:bg-danger/15 hover:text-danger"
-                  >
+                    className="rounded-lg p-2 text-slate-400 transition hover:bg-danger/15 hover:text-danger">
                     <Trash2 size={18} />
                   </button>
                 </li>
@@ -471,15 +480,12 @@ export default function Navbar({
               <Link
                 to="/checkout"
                 onClick={closeAll}
-                className="mt-4 block rounded-xl bg-primary py-3.5 text-center font-semibold shadow-lg shadow-primary/30 transition hover:bg-primary-hover"
-              >
-                Finalizar compra
+                className="mt-4 block w-full rounded-lg bg-primary py-3.5 text-center font-semibold transition hover:bg-primary-hover shadow-lg shadow-primary/30">
+                Ir al checkout
               </Link>
               <Link
                 to="/carrito"
-                onClick={closeAll}
-                className="mt-2 block rounded-xl py-3 text-center font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
-              >
+                className="mt-2 block rounded-lg py-3 text-center font-medium text-slate-300 transition hover:bg-white/5 hover:text-white">
                 Ver carrito completo
               </Link>
             </div>
@@ -487,5 +493,26 @@ export default function Navbar({
         )}
       </aside>
     </>
+  );
+}
+
+function TruckIcon({ size, className }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M1 17h5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2h1a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H2a1 1 0 0 0-1 1v2a1 1 0 0 0-1 1zM3 7v9a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V7zM17 21a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-1h12v1z" />
+      <circle cx="5" cy="19" r="2" />
+      <circle cx="17" cy="19" r="2" />
+    </svg>
   );
 }

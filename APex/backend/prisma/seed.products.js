@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { PRODUCT_IMAGE_IDS, FALLBACK_IMAGE_ID, unsplashUrl } from "./product-images.js";
 
 const prisma = new PrismaClient();
 
@@ -11,6 +12,15 @@ async function main() {
     { name: "Periféricos", slug: "perifericos", isActive: true },
     { name: "Almacenamiento", slug: "almacenamiento", isActive: true },
     { name: "Monitores", slug: "monitores", isActive: true },
+    // Categorías que usan los enlaces del landing / navbar
+    { name: "PC Armada", slug: "pcs-armadas", isActive: true },
+    { name: "PCs Gaming", slug: "pcs-gaming", isActive: true },
+    { name: "Tarjetas GPU", slug: "gpu", isActive: true },
+    { name: "Procesadores", slug: "procesadores", isActive: true },
+    { name: "Teclados", slug: "teclados", isActive: true },
+    { name: "Ratones", slug: "ratones", isActive: true },
+    { name: "Audio", slug: "audio", isActive: true },
+    { name: "Eco-Titanium", slug: "eco", isActive: true },
   ];
 
   for (const cat of categorias) {
@@ -33,13 +43,15 @@ async function main() {
     "Razer",
     "LG",
     "Dell",
+    "NVIDIA",
+    "AMD",
   ];
 
   for (const name of marcas) {
     await prisma.brand.upsert({
       where: { name },
       update: {},
-      create: { name, slug: name.toLowerCase() },
+      create: { name, slug: name.toLowerCase().replace(/\s+/g, "-") },
     });
   }
 
@@ -50,6 +62,9 @@ async function main() {
   const catPerifericos = await prisma.category.findUnique({ where: { slug: "perifericos" } });
   const catAlmacenamiento = await prisma.category.findUnique({ where: { slug: "almacenamiento" } });
   const catMonitores = await prisma.category.findUnique({ where: { slug: "monitores" } });
+  const catPcsArmadas = await prisma.category.findUnique({ where: { slug: "pcs-armadas" } });
+  const catGpu = await prisma.category.findUnique({ where: { slug: "gpu" } });
+  const catProcesadores = await prisma.category.findUnique({ where: { slug: "procesadores" } });
 
   const brandAsus = await prisma.brand.findUnique({ where: { name: "ASUS" } });
   const brandMsi = await prisma.brand.findUnique({ where: { name: "MSI" } });
@@ -61,6 +76,8 @@ async function main() {
   const brandRazer = await prisma.brand.findUnique({ where: { name: "Razer" } });
   const brandLg = await prisma.brand.findUnique({ where: { name: "LG" } });
   const brandDell = await prisma.brand.findUnique({ where: { name: "Dell" } });
+  const brandNvidia = await prisma.brand.findUnique({ where: { name: "NVIDIA" } });
+  const brandAmd = await prisma.brand.findUnique({ where: { name: "AMD" } });
 
   // 3. Productos 100% tecnología (idempotente por SKU)
   const productos = [
@@ -381,10 +398,124 @@ async function main() {
       ],
       inventory: { quantity: 18, reserved: 1, minStock: 4 },
     },
+
+    // ------------------------------------------------------------------
+    // Productos destacados del landing. IDs fijos a propósito: el carrusel
+    // de ProductSection.jsx usa estos mismos UUID, de modo que "Agregar al
+    // carrito" pase la validación de UUID del backend.
+    // ------------------------------------------------------------------
+    {
+      id: "a1000000-0000-4000-8000-000000000001",
+      sku: "TITAN-OBSIDIAN-X",
+      name: "Titan Obsidian X",
+      slug: "titan-obsidian-x",
+      description:
+        "Equipo ensamblado a mano con refrigeración líquida de ciclo cerrado y 72 horas de pruebas de estrés. Pensado para jugar en 4K Ultra y trabajar con cargas pesadas.",
+      price: 84999,
+      comparePrice: 94999,
+      type: "PHYSICAL",
+      categoryId: catPcsArmadas.id,
+      brandId: brandMsi.id,
+      specs: {
+        GPU: "RTX 4090",
+        CPU: "Ryzen 7 7800X3D",
+        RAM: "32 GB DDR5",
+        Almacenamiento: "2 TB Gen5 NVMe",
+        Refrigeración: "Líquida de ciclo cerrado",
+        Pruebas: "72 horas de estrés",
+      },
+      isActive: true,
+      isFeatured: true,
+      images: [],
+      inventory: { quantity: 8, reserved: 0, minStock: 3 },
+    },
+    {
+      id: "a1000000-0000-4000-8000-000000000002",
+      sku: "RTX-4090-24GB",
+      name: "NVIDIA GeForce RTX 4090 24 GB",
+      slug: "nvidia-geforce-rtx-4090",
+      description:
+        "La tarjeta más potente de la generación Ada. Ray tracing y DLSS para mantener tasas de cuadros altas en 4K Ultra, con memoria de sobra para edición, render y modelos de IA.",
+      price: 119999,
+      comparePrice: 129999,
+      type: "PHYSICAL",
+      categoryId: catGpu.id,
+      brandId: brandNvidia.id,
+      specs: {
+        Arquitectura: "Ada",
+        Memoria: "24 GB GDDR6X",
+        Resolución: "4K Ultra",
+        Interfaz: "PCIe 4.0 x16",
+        Salidas: "HDMI 2.1 y DisplayPort 1.4a",
+      },
+      isActive: true,
+      isFeatured: true,
+      images: [],
+      inventory: { quantity: 12, reserved: 0, minStock: 3 },
+    },
+    {
+      id: "a1000000-0000-4000-8000-000000000003",
+      sku: "RYZEN-7-7800X3D",
+      name: "AMD Ryzen 7 7800X3D",
+      slug: "amd-ryzen-7-7800x3d",
+      description:
+        "Procesador de 8 núcleos con tecnología 3D V-Cache, hecho para juegos. Mucha caché cerca de los núcleos significa más cuadros por segundo y mejores mínimos, con un consumo contenido.",
+      price: 24999,
+      comparePrice: 27999,
+      type: "PHYSICAL",
+      categoryId: catProcesadores.id,
+      brandId: brandAmd.id,
+      specs: {
+        Núcleos: "8 núcleos",
+        Socket: "AM5",
+        Caché: "3D V-Cache",
+        Hilos: "16",
+        TDP: "120 W",
+        Memoria: "DDR5",
+      },
+      isActive: true,
+      isFeatured: true,
+      images: [],
+      inventory: { quantity: 20, reserved: 0, minStock: 5 },
+    },
+    {
+      id: "a1000000-0000-4000-8000-000000000004",
+      sku: "MONITOR-OLED-240",
+      name: 'Monitor OLED 27" 240 Hz',
+      slug: "monitor-oled-27-240hz",
+      description:
+        "Negros perfectos y colores intensos en un panel OLED de respuesta casi instantánea. 240 Hz para que cada movimiento se vea fluido, tanto en competitivo como en juegos cinematográficos.",
+      price: 42999,
+      comparePrice: 49999,
+      type: "PHYSICAL",
+      categoryId: catMonitores.id,
+      brandId: brandLg.id,
+      specs: {
+        Panel: "OLED",
+        Frecuencia: "240 Hz",
+        Respuesta: "0.03 ms",
+        Tamaño: '27"',
+        Resolución: "2560 x 1440",
+      },
+      isActive: true,
+      isFeatured: true,
+      images: [],
+      inventory: { quantity: 3, reserved: 0, minStock: 2 },
+    },
   ];
 
   for (const p of productos) {
+    // `images` se ignora: el mapa por SKU es la fuente única de la foto.
+    // Así el seed funciona sin depender de los URLs de ejemplo anteriores.
     const { images, inventory, ...productData } = p;
+    const productImages = [
+      {
+        url: unsplashUrl(PRODUCT_IMAGE_IDS[p.sku] ?? FALLBACK_IMAGE_ID),
+        altText: p.name,
+        sortOrder: 0,
+        isPrimary: true,
+      },
+    ];
 
     const product = await prisma.product.upsert({
       where: { sku: productData.sku },
@@ -407,7 +538,7 @@ async function main() {
     // Reemplazar imágenes del producto (idempotente)
     await prisma.productImage.deleteMany({ where: { productId: product.id } });
     await prisma.productImage.createMany({
-      data: images.map((img) => ({ ...img, productId: product.id })),
+      data: productImages.map((img) => ({ ...img, productId: product.id })),
     });
 
     // Reemplazar inventario del producto (idempotente)

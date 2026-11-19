@@ -1,12 +1,16 @@
 import passport from "passport";
 import * as authServices from "./auth.service.js";
 
-const CLIENT_URL = process.env.CLIENT_URL;
+// Se resuelve en cada petición: process.env puede cargarse después de importar
+// este módulo según el orden de imports de dotenv.
+const clientUrl = () => process.env.CLIENT_URL || "http://localhost:5173";
 
 const cookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
-  sameSite: "strict",
+  // "lax" es necesario para que la cookie de refresh llegue tras el redirect
+  // de Google cuando frontend y backend están en dominios distintos.
+  sameSite: "lax",
   maxAge: 7 * 24 * 60 * 60 * 1000,
   path: "/",
 };
@@ -74,23 +78,61 @@ const makeOAuthCallback = (strategyName) => {
     passport.authenticate(strategyName, { session: false }, async (err, user) => {
       if (err) {
         return res.redirect(
-          `${CLIENT_URL}/login?error=${encodeURIComponent(err.message || "error")}`
+          `${clientUrl()}/login?error=${encodeURIComponent(err.message || "error")}`
         );
       }
       if (!user) {
-        return res.redirect(`${CLIENT_URL}/login?error=auth_failed`);
+        return res.redirect(`${clientUrl()}/login?error=auth_failed`);
       }
       try {
-        const { refreshToken } = await authServices.createSession(user);
+        // El callback de Google devuelve el perfil OAuth; hay que persistir/recuperar el usuario en DB
+        const dbUser = await authServices.findOrCreateOAuthUser(user);
+        if (!dbUser) {
+          return res.redirect(`${clientUrl()}/login?error=auth_failed`);
+        }
+        const { refreshToken } = await authServices.createSession(dbUser);
 
         res.cookie("refreshToken", refreshToken, cookieOptions);
 
-        return res.redirect(`${CLIENT_URL}/auth/callback`);
-      } catch {
-        return res.redirect(`${CLIENT_URL}/login?error=session_error`);
+        return res.redirect(`${clientUrl()}/auth/callback`);
+      } catch (err) {
+        const code = err?.message === "EMAIL_EXISTS" ? "email_exists" : "session_error";
+        return res.redirect(`${clientUrl()}/login?error=${code}`);
       }
     })(req, res, next);
   };
 };
 
 export const googleCallbackController = makeOAuthCallback("google");
+
+/* ==================== RECUPERACIÓN DE CONTRASEÑA ==================== */
+
+export const forgotPasswordController = async (req, res) => {
+  // Respuesta genérica siempre: no revelamos si el correo existe.
+  const generic = { message: "Si el correo existe, enviamos un enlace de recuperación" };
+  try {
+    const token = await authServices.requestPasswordReset(req.body.email);
+
+    if (token) {
+      // Proyecto académico: no hay servicio de correo. Se imprime en consola y
+      // se devuelve al cliente sólo fuera de producción para poder probarlo.
+      const link = `${clientUrl()}/recuperar?token=${token}`;
+      console.log(`🔑 Enlace de recuperación: ${link}`);
+      if (process.env.NODE_ENV !== "production") {
+        return res.status(200).json({ ...generic, devToken: token });
+      }
+    }
+    return res.status(200).json(generic);
+  } catch {
+    return res.status(200).json(generic);
+  }
+};
+
+export const resetPasswordController = async (req, res) => {
+  try {
+    await authServices.resetPassword(req.body.token, req.body.password);
+    return res.status(200).json({ message: "Contraseña actualizada. Ya puedes iniciar sesión." });
+  } catch (error) {
+    return res.status(400).json({ message: error.message });
+  }
+};

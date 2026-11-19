@@ -31,7 +31,7 @@ function decodeJwt(token) {
 export function userFrom(data) {
   if (!data) return null;
   const claims = data.accessToken ? decodeJwt(data.accessToken) : null;
-  const raw = data.user ?? data.data?.user ?? (claims ? { id: claims.sub ?? claims.id, name: claims.name, email: claims.email } : null);
+  const raw = data.user ?? data.data?.user ?? (claims ? { id: claims.sub ?? claims.id, name: claims.name, email: claims.email, role: claims.role } : null);
   if (!raw) return null;
 
   return {
@@ -40,6 +40,7 @@ export function userFrom(data) {
     email: raw.email ?? "",
     phone: raw.phone ?? "",
     avatar: raw.avatar ?? raw.picture ?? null,
+    role: raw.role ?? claims?.role ?? "CUSTOMER",
     createdAt: raw.createdAt ?? raw.created_at ?? null,
   };
 }

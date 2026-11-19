@@ -14,7 +14,17 @@ export default function Login({ onAuthenticated = () => {} }) {
     new URLSearchParams(location.search).get("redirect") ?? location.state?.from?.pathname
   );
   const justRegistered = Boolean(location.state?.registered);
-  const googleAuthFailed = new URLSearchParams(location.search).has("error");
+  const googleError = new URLSearchParams(location.search).get("error");
+  const googleMessages = {
+    email_exists: "Ese correo ya está registrado con otra cuenta. Inicia sesión con tu método habitual.",
+    google_not_configured: "El inicio de sesión con Google no está disponible por ahora.",
+    auth_failed: "No se pudo completar el inicio de sesión con Google. Inténtalo de nuevo.",
+    session_error: "No se pudo crear la sesión. Inténtalo de nuevo.",
+    EMAIL_NOT_VERIFIED: "Tu correo de Google no está verificado.",
+  };
+  const googleAuthFailed = googleError
+    ? googleMessages[googleError] ?? "No se pudo completar el inicio de sesión con Google. Inténtalo de nuevo."
+    : null;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -66,7 +76,7 @@ export default function Login({ onAuthenticated = () => {} }) {
           <Notice tone="success">Cuenta creada. Ya puedes iniciar sesión.</Notice>
         )}
         {googleAuthFailed && !serverError && (
-          <Notice>No se pudo completar el inicio de sesión con Google. Inténtalo de nuevo.</Notice>
+          <Notice>{googleAuthFailed}</Notice>
         )}
         {serverError && (
           <div key={errorKey}>

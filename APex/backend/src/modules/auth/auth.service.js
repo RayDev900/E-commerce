@@ -1,4 +1,5 @@
 import bcrypt from "bcrypt";
+import crypto from "crypto";
 import { prisma } from "../../config/prisma.js";
 import {
   generateAccessToken,
@@ -130,6 +131,60 @@ async function logoutService(refreshTokenString) {
   await prisma.refreshToken.deleteMany({ where: { tokenHash } }).catch(() => {});
 }
 
+/* ==================== RECUPERACIÓN DE CONTRASEÑA ==================== */
+
+/** Crea un token de reseteo con vigencia de 1 hora. Siempre devuelve el token
+ *  (o null si el email no existe) para no revelar qué cuentas están registradas. */
+async function requestPasswordReset(email) {
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, provider: true },
+  });
+
+  // Cuentas de Google no tienen contraseña local que resetear.
+  if (!user || user.provider !== "LOCAL") return null;
+
+  const token = crypto.randomBytes(32).toString("hex");
+  const tokenHash = hashToken(token);
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+  // Invalida tokens anteriores del usuario
+  await prisma.passwordResetToken.updateMany({
+    where: { userId: user.id, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+
+  await prisma.passwordResetToken.create({
+    data: { tokenHash, userId: user.id, expiresAt },
+  });
+
+  return token;
+}
+
+/** Valida el token, guarda la nueva contraseña y cierra las sesiones activas. */
+async function resetPassword(token, newPassword) {
+  if (!token) throw new Error("Token inválido");
+
+  const tokenHash = hashToken(token);
+  const stored = await prisma.passwordResetToken.findUnique({
+    where: { tokenHash },
+  });
+
+  if (!stored || stored.usedAt || stored.expiresAt < new Date()) {
+    throw new Error("El enlace de recuperación es inválido o expiró");
+  }
+
+  const hashed = await bcrypt.hash(newPassword, 10);
+
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: stored.userId }, data: { password: hashed } }),
+    prisma.passwordResetToken.update({ where: { id: stored.id }, data: { usedAt: new Date() } }),
+    prisma.refreshToken.deleteMany({ where: { userId: stored.userId } }),
+  ]);
+
+  return { ok: true };
+}
+
 export {
   register,
   login,
@@ -137,4 +192,6 @@ export {
   findOrCreateOAuthUser,
   refreshTokenService,
   logoutService,
+  requestPasswordReset,
+  resetPassword,
 };

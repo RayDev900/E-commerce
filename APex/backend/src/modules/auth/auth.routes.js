@@ -9,6 +9,8 @@ import {
   refreshController,
   logoutController,
   googleCallbackController,
+  forgotPasswordController,
+  resetPasswordController,
 } from "./auth.controller.js";
 import { validate } from "../../middleware/validate.js";
 
@@ -58,10 +60,35 @@ authRouter.post("/refresh", refreshLimiter, refreshController);
 
 authRouter.post("/logout", logoutController);
 
-authRouter.get(
-  "/google",
-  passport.authenticate("google", { scope: ["profile", "email"] })
-);
+const passwordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message: { message: "Demasiados intentos, inténtalo de nuevo más tarde" },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const forgotSchema = z.object({
+  email: z.string().email("Email inválido"),
+});
+
+const resetSchema = z.object({
+  token: z.string().min(10),
+  password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres"),
+});
+
+authRouter.post("/forgot-password", passwordLimiter, validate(forgotSchema), forgotPasswordController);
+authRouter.post("/reset-password", passwordLimiter, validate(resetSchema), resetPasswordController);
+
+const googleOAuthConfigured = () =>
+  Boolean((typeof passport._strategy === "function" && passport._strategy("google")) || passport._strategies?.google);
+
+authRouter.get("/google", (req, res, next) => {
+  if (!googleOAuthConfigured()) {
+    return res.redirect(`${process.env.CLIENT_URL || "http://localhost:5173"}/login?error=google_not_configured`);
+  }
+  return passport.authenticate("google", { scope: ["profile", "email"] })(req, res, next);
+});
 
 authRouter.get("/google/callback", googleCallbackController);
 

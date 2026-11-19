@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   AlertCircle,
@@ -19,8 +19,12 @@ import {
   ZoomOut,
 } from "lucide-react";
 
-import { getProductBySlug, getProductsByCategory } from "../services/product.service";
-import { ProductCard, featured, fmt, toList, toneFor } from "../pages/landing/ProductSection";
+import { getProductBySlug, getProductsByCategory } from "../services/product.service.js";
+import { getProductReviews, getMyReviews, submitReview } from "../services/profile";
+import { useAuth } from "../context/AuthContext";
+import { ProductCard, fmt, normalize, toList, toneFor } from "../pages/landing/ProductSection";
+import { useFavoritesMaybe } from "../context/FavoritesContext";
+import { resolveImageUrl } from "../utils/products";
 
 /* ------------------------------------------------------------------ */
 /*  Datos                                                              */
@@ -36,9 +40,9 @@ const ART_VIEWS = [
 
 // Productos que vienen de la API: dan forma a descripción, galería, reseñas y opciones.
 function normalizeDetail(raw) {
-  const base = toList([raw])[0];
+  const base = normalize(raw);
   const list = [raw.images, raw.gallery].find(Array.isArray) ?? [];
-  const images = list.map((i) => (typeof i === "string" ? i : i?.url ?? i?.src)).filter(Boolean);
+  const images = list.map((i) => (typeof i === "string" ? i : i?.url ?? i?.src)).map(resolveImageUrl).filter(Boolean);
   if (!images.length && base.image) images.push(base.image);
 
   const options = (Array.isArray(raw.options) ? raw.options : [])
@@ -65,7 +69,261 @@ function normalizeDetail(raw) {
   };
 }
 
-const fromStatic = (p) => ({ images: [], options: [], description: "", rating: null, reviews: null, ...p, isStatic: true });
+/* ------------------------------------------------------------------ */
+/*  Reseñas de clientes                                                */
+/* ------------------------------------------------------------------ */
+
+function StarsRow({ value, size = 18, className = "" }) {
+  const rounded = Math.round(value);
+  return (
+    <div className={`flex items-center gap-0.5 ${className}`} aria-label={`Calificación ${value.toFixed(1)} de 5`}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <Star
+          key={i}
+          size={size}
+          strokeWidth={1.5}
+          className={i < rounded ? "fill-warning text-warning" : "text-border"}
+        />
+      ))}
+    </div>
+  );
+}
+
+const dateFmt = new Intl.DateTimeFormat("es-DO", { day: "numeric", month: "long", year: "numeric" });
+
+function ReviewsSection({ productId }) {
+  const { isAuthenticated } = useAuth();
+  const [summary, setSummary] = useState({ average: 0, count: 0, items: [] });
+  const [mine, setMine] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const [rating, setRating] = useState(0);
+  const [hoverRating, setHoverRating] = useState(0);
+  const [title, setTitle] = useState("");
+  const [comment, setComment] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [formOk, setFormOk] = useState("");
+
+  const load = useCallback(async () => {
+    setStatus("loading");
+    try {
+      const data = await getProductReviews(productId);
+      setSummary({
+        average: Number(data?.average ?? 0),
+        count: Number(data?.count ?? 0),
+        items: data?.items ?? [],
+      });
+      if (isAuthenticated) {
+        const mineRes = await getMyReviews();
+        const mineList = Array.isArray(mineRes) ? mineRes : mineRes?.data ?? [];
+        const own = mineList.find((r) => r?.product?.id === productId) ?? null;
+        setMine(own);
+        if (own) {
+          setRating(own.rating ?? 0);
+          setTitle(own.title ?? "");
+          setComment(own.comment ?? "");
+        }
+      }
+      setStatus("ready");
+    } catch {
+      setStatus("error");
+    }
+  }, [productId, isAuthenticated]);
+
+  useEffect(() => {
+    let ignore = false;
+    (async () => {
+      try {
+        const data = await getProductReviews(productId);
+        if (ignore) return;
+        setSummary({
+          average: Number(data?.average ?? 0),
+          count: Number(data?.count ?? 0),
+          items: data?.items ?? [],
+        });
+        if (isAuthenticated) {
+          try {
+            const mineRes = await getMyReviews();
+            if (ignore) return;
+            const mineList = Array.isArray(mineRes) ? mineRes : mineRes?.data ?? [];
+            const own = mineList.find((r) => r?.product?.id === productId) ?? null;
+            setMine(own);
+            if (own) {
+              setRating(own.rating ?? 0);
+              setTitle(own.title ?? "");
+              setComment(own.comment ?? "");
+            }
+          } catch {
+            /* prellenar es opcional */
+          }
+        }
+        if (!ignore) setStatus("ready");
+      } catch {
+        if (!ignore) setStatus("error");
+      }
+    })();
+    return () => {
+      ignore = true;
+    };
+  }, [productId, isAuthenticated]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setFormError("");
+    setFormOk("");
+    if (rating < 1) {
+      setFormError("Selecciona una calificación de 1 a 5 estrellas");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await submitReview({ productId, rating, title: title.trim() || undefined, comment: comment.trim() || undefined });
+      setFormOk("¡Gracias! Tu reseña fue guardada.");
+      await load();
+    } catch (err) {
+      setFormError(err?.message || "No se pudo guardar tu reseña");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const activeRating = hoverRating || rating;
+
+  return (
+    <section className="mt-16" aria-labelledby="reviews-title">
+      <h2 id="reviews-title" className="text-2xl font-extrabold tracking-tight">Reseñas de clientes</h2>
+      <span className="mt-3 block h-1 w-12 rounded-full bg-primary" />
+
+      {status === "loading" && (
+        <p className="mt-6 text-sm text-muted" role="status">Cargando reseñas...</p>
+      )}
+
+      {status === "error" && (
+        <p className="mt-6 rounded-xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">
+          No se pudieron cargar las reseñas.
+        </p>
+      )}
+
+      {status === "ready" && (
+        <>
+          {/* Resumen */}
+          <div className="mt-6 flex flex-wrap items-center gap-8 rounded-2xl border border-border bg-surface p-6">
+            <div className="text-center">
+              <p className="text-5xl font-extrabold tabular-nums text-ink">{summary.average ? summary.average.toFixed(1) : "—"}</p>
+              <StarsRow value={summary.average} size={18} className="mt-2 justify-center" />
+              <p className="mt-2 text-xs text-muted">{summary.count} {summary.count === 1 ? "reseña" : "reseñas"}</p>
+            </div>
+
+            <div className="min-w-0 flex-1">
+              {summary.count === 0 ? (
+                <p className="text-sm text-muted">Aún no hay reseñas para este producto. Sé el primero en opinar.</p>
+              ) : (
+                <p className="text-sm text-muted">Lee lo que opinan otros clientes sobre este producto.</p>
+              )}
+            </div>
+          </div>
+
+          {/* Formulario de reseña (si hay sesión) */}
+          {isAuthenticated ? (
+            <form onSubmit={handleSubmit} className="mt-6 rounded-2xl border border-border bg-surface p-6" aria-label="Escribir reseña">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="font-bold text-ink">{mine ? "Ya opinaste sobre este producto — puedes actualizar tu reseña" : "Escribe tu reseña"}</p>
+                  <div className="mt-1.5 flex items-center gap-1" role="radiogroup" aria-label="Calificación">
+                    {Array.from({ length: 5 }, (_, i) => {
+                      const value = i + 1;
+                      const filled = value <= activeRating;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={rating === value}
+                          aria-label={`${value} estrella${value > 1 ? "s" : ""}`}
+                          onMouseEnter={() => setHoverRating(value)}
+                          onMouseLeave={() => setHoverRating(0)}
+                          onFocus={() => setHoverRating(value)}
+                          onBlur={() => setHoverRating(0)}
+                          onClick={() => setRating(value)}
+                          className="rounded p-0.5 focus-visible:outline-2 focus-visible:outline-primary"
+                        >
+                          <Star size={26} strokeWidth={1.5} className={filled ? "fill-warning text-warning" : "text-border transition-colors"} />
+                        </button>
+                      );
+                    })}
+                    {rating > 0 && <span className="ml-2 text-sm font-semibold text-muted">{["", "Muy malo", "Malo", "Regular", "Bueno", "Excelente"][rating]}</span>}
+                  </div>
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                maxLength={120}
+                placeholder="Título (opcional)"
+                aria-label="Título de la reseña"
+                className="mt-4 h-11 w-full rounded-xl border border-border bg-surface px-4 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+              <textarea
+                rows={3}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                maxLength={2000}
+                placeholder="¿Qué te pareció? ¿Lo recomendarías?"
+                aria-label="Comentario de la reseña"
+                className="mt-3 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+
+              {formError && <p className="mt-2 text-sm text-danger" role="alert">{formError}</p>}
+              {formOk && <p className="mt-2 text-sm font-semibold text-success" role="status">{formOk}</p>}
+
+              <div className="mt-4 flex justify-end">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="h-11 rounded-xl bg-primary px-6 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:opacity-60"
+                >
+                  {submitting ? "Guardando..." : mine ? "Actualizar reseña" : "Publicar reseña"}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <p className="mt-6 rounded-2xl border border-dashed border-border bg-surface px-6 py-5 text-center text-sm text-muted">
+              <Link to="/login" className="font-semibold text-primary hover:underline">Inicia sesión</Link> para escribir tu reseña.
+            </p>
+          )}
+
+          {/* Lista de reseñas */}
+          {summary.items.length > 0 && (
+            <ul className="mt-6 divide-y divide-border">
+              {summary.items.map((r) => (
+                <li key={r.id} className="py-5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                      {(r.user?.name ?? "?").trim().charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+                        {r.user?.name ?? "Cliente"}
+                        {r.isVerifiedBuyer && <span className="rounded bg-success/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success">Compra verificada</span>}
+                      </p>
+                      <p className="text-xs text-muted">{r.createdAt ? dateFmt.format(new Date(r.createdAt)) : ""}</p>
+                    </div>
+                    <StarsRow value={r.rating} size={13} className="ml-auto" />
+                  </div>
+                  {r.title && <p className="mt-2 font-semibold text-ink">{r.title}</p>}
+                  {r.comment && <p className="mt-1 text-sm leading-relaxed text-muted">{r.comment}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 
 /* ------------------------------------------------------------------ */
 /*  Piezas pequeñas                                                    */
@@ -133,7 +391,7 @@ function PageSkeleton() {
 /*  Vista del producto                                                 */
 /* ------------------------------------------------------------------ */
 
-function ProductView({ product, onAddToCart, onToggleWishlist, freeShippingFrom, wishlist }) {
+function ProductView({ product, onAddToCart, onToggleWishlist, freeShippingFrom }) {
   const tone = product.tone ?? toneFor(product.categoryId ?? product.categoryName);
   const toneText = `color-mix(in oklab, ${tone} 70%, black)`;
 
@@ -152,8 +410,11 @@ function ProductView({ product, onAddToCart, onToggleWishlist, freeShippingFrom,
   // Compra
   const [sel, setSel] = useState(() => product.options.map(() => 0));
   const [qty, setQty] = useState(1);
+  const [wished, setWished] = useState(false);
+  const favs = useFavoritesMaybe(); // si existe, el corazón es global y se sincroniza con la API
   const [added, setAdded] = useState(false);
   const [related, setRelated] = useState([]);
+  const [relatedWished, setRelatedWished] = useState(() => new Set());
   const [buyVisible, setBuyVisible] = useState(true);
   const buyRef = useRef(null);
 
@@ -185,16 +446,18 @@ function ProductView({ product, onAddToCart, onToggleWishlist, freeShippingFrom,
     setTimeout(() => setAdded(false), 1600);
   };
 
-  const wished = wishlist.has(product.id);
-  const toggleWish = () => onToggleWishlist(product, !wished);
+  const isWished = favs ? favs.has(product.id) : wished;
+  const toggleWish = () => {
+    if (favs) return favs.toggle(product);
+    setWished((w) => {
+      onToggleWishlist(product, !w);
+      return !w;
+    });
+  };
 
   // Productos relacionados: de la API por categoría, o los otros destacados si es un producto fijo
   useEffect(() => {
     let ignore = false;
-    if (product.isStatic) {
-      setRelated(featured.filter((p) => p.id !== product.id));
-      return;
-    }
     if (product.categoryId == null) return;
     getProductsByCategory(product.categoryId)
       .then((data) => {
@@ -204,7 +467,7 @@ function ProductView({ product, onAddToCart, onToggleWishlist, freeShippingFrom,
     return () => {
       ignore = true;
     };
-  }, [product.id, product.isStatic, product.categoryId]);
+  }, [product.id, product.categoryId]);
 
   // Escape sale del zoom
   useEffect(() => {
@@ -458,13 +721,13 @@ function ProductView({ product, onAddToCart, onToggleWishlist, freeShippingFrom,
             <button
               type="button"
               onClick={toggleWish}
-              aria-pressed={wished}
-              aria-label={wished ? "Quitar de favoritos" : "Guardar en favoritos"}
+              aria-pressed={isWished}
+              aria-label={isWished ? "Quitar de favoritos" : "Guardar en favoritos"}
               className={`grid h-12 w-12 shrink-0 place-items-center rounded-lg border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                wished ? "border-sale text-sale" : "border-border text-ink hover:border-sale hover:text-sale"
+                isWished ? "border-sale text-sale" : "border-border text-ink hover:border-sale hover:text-sale"
               }`}
             >
-              <Heart size={20} fill={wished ? "currentColor" : "none"} />
+              <Heart size={20} fill={isWished ? "currentColor" : "none"} />
             </button>
           </div>
 
@@ -503,6 +766,9 @@ function ProductView({ product, onAddToCart, onToggleWishlist, freeShippingFrom,
         </section>
       )}
 
+      {/* ----------------- Reseñas de clientes ---------------- */}
+      <ReviewsSection productId={product.id} />
+
       {/* ------------------------ Relacionados ---------------------- */}
       {related.length > 0 && (
         <section className="mt-16" aria-labelledby="related-title">
@@ -520,8 +786,16 @@ function ProductView({ product, onAddToCart, onToggleWishlist, freeShippingFrom,
                 key={p.id}
                 product={p}
                 index={i}
-                  wished={wishlist.has(p.id)}
-                  onToggleWish={(item) => onToggleWishlist(item, !wishlist.has(item.id))}
+                wished={relatedWished.has(p.id)}
+                onToggleWish={(item) =>
+                  setRelatedWished((prev) => {
+                    const next = new Set(prev);
+                    const on = !next.has(item.id);
+                    on ? next.add(item.id) : next.delete(item.id);
+                    onToggleWishlist(item, on);
+                    return next;
+                  })
+                }
                 onAdd={(item) => onAddToCart({ ...item, productId: item.id, qty: 1, selectedOptions: [] })}
               />
             ))}
@@ -556,7 +830,7 @@ function ProductView({ product, onAddToCart, onToggleWishlist, freeShippingFrom,
 /* ------------------------------------------------------------------ */
 /*  Página                                                             */
 /*                                                                     */
-/*  Ruta:  <Route path="/producto/:slug" element={...} />              */
+/*  Ruta sugerida:  <Route path="/producto/:slug" element={...} />     */
 /*  Los 4 destacados del carrusel se resuelven sin API; el resto usa   */
 /*  getProductBySlug(slug).                                            */
 /* ------------------------------------------------------------------ */
@@ -565,7 +839,6 @@ export default function ProductoDetallePage({
   onAddToCart = () => {},
   onToggleWishlist = () => {},
   freeShippingFrom = 5000,
-  wishlist = new Set(),
 }) {
   const { slug } = useParams();
   const [state, setState] = useState({ status: "loading" });
@@ -574,12 +847,8 @@ export default function ProductoDetallePage({
   useEffect(() => {
     window.scrollTo(0, 0);
 
-    const fixed = featured.find((p) => p.slug === slug);
-    if (fixed) {
-      setState({ status: "ready", product: fromStatic(fixed) });
-      return;
-    }
-
+    // Todos los productos (incluidos los 4 destacados) viven en la BD,
+    // así que siempre resolvemos la ficha por slug desde la API.
     let ignore = false;
     setState({ status: "loading" });
     getProductBySlug(slug)
@@ -644,7 +913,6 @@ export default function ProductoDetallePage({
             onAddToCart={onAddToCart}
             onToggleWishlist={onToggleWishlist}
             freeShippingFrom={freeShippingFrom}
-            wishlist={wishlist}
           />
         )}
       </div>

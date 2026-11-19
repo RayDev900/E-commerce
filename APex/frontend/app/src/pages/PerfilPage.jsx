@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
@@ -14,13 +14,30 @@ import {
   Package,
   Pencil,
   Plus,
+  RefreshCw,
   Settings,
+  Star,
   Trash2,
   User,
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
-import { ProductCard, fmt } from "./landing/ProductSection";
+import { useFavorites } from "../context/FavoritesContext";
+import { ProductCard, featured, fmt } from "./landing/ProductSection";
+import {
+  createAddress,
+  deleteAddress,
+  getAddresses,
+  getOrderById,
+  getOrders,
+  normalizeAddress,
+  normalizeOrder,
+  setDefaultAddress,
+  toArray,
+  updateAddress,
+  updateProfile as apiUpdateProfile,
+  changePassword as apiChangePassword,
+} from "../services/profile";
 
 /* ------------------------------------------------------------------ */
 /*  Constantes                                                         */
@@ -42,7 +59,17 @@ const STATUS = {
   cancelled: { label: "Cancelado", c: "var(--color-danger, #dc2626)" },
 };
 
-const EMPTY_ADDRESS = { label: "Casa", recipient: "", phone: "", street: "", city: "", province: "", notes: "", isDefault: false };
+const EMPTY_ADDRESS = {
+  label: "Casa",
+  recipient: "",
+  phone: "",
+  street: "",
+  sector: "",
+  city: "",
+  province: "",
+  reference: "",
+  isDefault: false,
+};
 const dateFmt = new Intl.DateTimeFormat("es-DO", { day: "numeric", month: "long", year: "numeric" });
 
 /* ------------------------------------------------------------------ */
@@ -71,25 +98,26 @@ function useCountUp(target, duration = 1100) {
   return value;
 }
 
-function useStoredList(key) {
-  const [list, setList] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key)) ?? [];
-    } catch {
-      return [];
-    }
-  });
+// Carga un recurso de la API: { data, status: loading|ready|error, error, reload }
+function useResource(load) {
+  const [state, setState] = useState({ status: "loading", data: [], error: "" });
+  const [tick, setTick] = useState(0);
+
   useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(list));
-    } catch {
-      /* almacenamiento no disponible */
-    }
-  }, [key, list]);
-  return [list, setList];
+    let ignore = false;
+    setState((s) => ({ ...s, status: "loading" }));
+    load()
+      .then((data) => !ignore && setState({ status: "ready", data, error: "" }))
+      .catch((err) => !ignore && setState({ status: "error", data: [], error: err?.message || "Error en la petición" }));
+    return () => {
+      ignore = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick]);
+
+  return { ...state, reload: () => setTick((t) => t + 1) };
 }
 
-const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
 const initialsOf = (name = "") =>
   name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "U";
 
@@ -202,11 +230,49 @@ function PanelTitle({ children, aside }) {
   );
 }
 
+function ResourceError({ message, onRetry }) {
+  return (
+    <div className="space-y-4 rounded-2xl border border-danger/30 bg-danger/5 p-6">
+      <Notice tone="error">{message}</Notice>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover"
+      >
+        <RefreshCw size={16} /> Reintentar
+      </button>
+    </div>
+  );
+}
+
+function ListSkeleton({ rows = 3 }) {
+  return (
+    <div className="animate-pulse space-y-4" aria-hidden>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="h-24 rounded-2xl bg-border/50" />
+      ))}
+    </div>
+  );
+}
+
+function StatusChip({ status }) {
+  const s = STATUS[status] ?? { label: status || "—", c: "var(--color-muted, #64748b)" };
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
+      style={{ background: `color-mix(in oklab, ${s.c} 14%, white)`, color: `color-mix(in oklab, ${s.c} 70%, black)` }}
+    >
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.c }} />
+      {s.label}
+    </span>
+  );
+}
+
 /* ------------------------------------------------------------------ */
-/*  Paneles                                                            */
+/*  Resumen                                                            */
 /* ------------------------------------------------------------------ */
 
-function StatCard({ label, value, c, to }) {
+function StatCard({ label, value, c, to, loading }) {
   const n = useCountUp(value);
   return (
     <Link
@@ -215,7 +281,7 @@ function StatCard({ label, value, c, to }) {
       className="pf-stat group block rounded-2xl border border-border bg-surface p-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       <p className="text-4xl font-extrabold tabular-nums" style={{ color: "color-mix(in oklab, var(--c) 78%, black)" }}>
-        {n}
+        {loading ? "–" : n}
       </p>
       <p className="mt-1 flex items-center justify-between text-sm text-muted">
         {label}
@@ -228,9 +294,10 @@ function StatCard({ label, value, c, to }) {
   );
 }
 
-function ResumenPanel({ user, orders, wishlist, addresses }) {
+function ResumenPanel({ user, orders, addresses }) {
+  const { count: favCount } = useFavorites();
   const first = user.name.split(" ")[0];
-  const last = orders[0];
+  const last = orders.data[0];
   const quick = [
     { to: "/catalogo", label: "Seguir comprando", c: "var(--color-primary, #2563eb)" },
     { to: "/catalogo?oferta=1", label: "Ver ofertas", c: "var(--color-sale, #e11d48)" },
@@ -243,16 +310,16 @@ function ResumenPanel({ user, orders, wishlist, addresses }) {
       <PanelTitle>Hola, {first}</PanelTitle>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Pedidos" value={orders.length} c="var(--color-accent, #f97316)" to="?tab=pedidos" />
-        <StatCard label="Favoritos" value={wishlist.length} c="var(--color-sale, #e11d48)" to="?tab=favoritos" />
-        <StatCard label="Direcciones" value={addresses.length} c="var(--color-gaming, #7c3aed)" to="?tab=direcciones" />
+        <StatCard label="Pedidos" value={orders.data.length} loading={orders.status === "loading"} c="var(--color-accent, #f97316)" to="?tab=pedidos" />
+        <StatCard label="Favoritos" value={favCount} c="var(--color-sale, #e11d48)" to="?tab=favoritos" />
+        <StatCard label="Direcciones" value={addresses.data.length} loading={addresses.status === "loading"} c="var(--color-gaming, #7c3aed)" to="?tab=direcciones" />
       </div>
 
       {last && (
         <div className={`${card} mt-6 flex flex-wrap items-center justify-between gap-4 p-5`}>
           <div>
             <p className="text-xs text-muted">Último pedido</p>
-            <p className="font-bold">#{last.number ?? last.id}</p>
+            <p className="font-bold">#{last.number}</p>
             <p className="text-sm text-muted">{last.createdAt ? dateFmt.format(new Date(last.createdAt)) : ""}</p>
           </div>
           <StatusChip status={last.status} />
@@ -281,16 +348,63 @@ function ResumenPanel({ user, orders, wishlist, addresses }) {
   );
 }
 
-function StatusChip({ status }) {
-  const s = STATUS[status] ?? { label: status ?? "—", c: "var(--color-muted, #64748b)" };
+/* ------------------------------------------------------------------ */
+/*  Pedidos (GET /orders y GET /orders/:id al abrir cada uno)          */
+/* ------------------------------------------------------------------ */
+
+function OrderRow({ order }) {
+  const [items, setItems] = useState(order.items);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  // Si la lista no trae los productos, se piden al abrir el pedido
+  const handleToggle = async (e) => {
+    const opened = e.currentTarget.open;
+    if (!opened || items.length > 0 || loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      const data = await getOrderById(order.id);
+      setItems(normalizeOrder(data?.order ?? data?.data ?? data).items);
+    } catch (err) {
+      setError(err?.message || "No se pudo cargar el detalle");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <span
-      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
-      style={{ background: `color-mix(in oklab, ${s.c} 14%, white)`, color: `color-mix(in oklab, ${s.c} 70%, black)` }}
-    >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.c }} />
-      {s.label}
-    </span>
+    <details onToggle={handleToggle} className={`${card} group p-5 open:shadow-lg open:shadow-ink/5`}>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-4 [&::-webkit-details-marker]:hidden">
+        <span>
+          <span className="block font-bold">#{order.number}</span>
+          <span className="block text-sm text-muted">{order.createdAt ? dateFmt.format(new Date(order.createdAt)) : ""}</span>
+        </span>
+        <StatusChip status={order.status} />
+        <span className="text-lg font-extrabold tabular-nums">${fmt(order.total)}</span>
+      </summary>
+
+      <div className="mt-4 border-t border-border pt-2">
+        {loading && (
+          <p className="flex items-center gap-2 py-3 text-sm text-muted">
+            <Loader2 size={16} className="animate-spin" /> Cargando detalle...
+          </p>
+        )}
+        {error && <p className="py-3 text-sm text-danger">{error}</p>}
+        {items.length > 0 && (
+          <ul className="divide-y divide-border">
+            {items.map((it, i) => (
+              <li key={i} className="flex items-center justify-between gap-4 py-3 text-sm">
+                <span className="min-w-0 truncate">
+                  {it.name} <span className="text-muted">x{it.qty}</span>
+                </span>
+                <span className="font-semibold tabular-nums">${fmt(it.price * it.qty)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -298,56 +412,46 @@ function PedidosPanel({ orders }) {
   return (
     <>
       <PanelTitle>Mis pedidos</PanelTitle>
-      {orders.length === 0 ? (
-        <EmptyState
-          icon={Package}
-          title="Aún no tienes pedidos"
-          text="Cuando compres, aquí verás el estado de cada pedido y su historial."
-          action={
-            <Link to="/catalogo" className="mt-6 inline-flex rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-white transition hover:bg-primary-hover">
-              Explorar el catálogo
-            </Link>
-          }
-        />
-      ) : (
-        <ul className="space-y-4">
-          {orders.map((o) => (
-            <li key={o.id}>
-              <details className={`${card} group p-5 open:shadow-lg open:shadow-ink/5`}>
-                <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-4 [&::-webkit-details-marker]:hidden">
-                  <span>
-                    <span className="block font-bold">#{o.number ?? o.id}</span>
-                    <span className="block text-sm text-muted">{o.createdAt ? dateFmt.format(new Date(o.createdAt)) : ""}</span>
-                  </span>
-                  <StatusChip status={o.status} />
-                  <span className="text-lg font-extrabold tabular-nums">${fmt(o.total)}</span>
-                </summary>
-                {o.items?.length > 0 && (
-                  <ul className="mt-4 divide-y divide-border border-t border-border">
-                    {o.items.map((it, i) => (
-                      <li key={i} className="flex items-center justify-between gap-4 py-3 text-sm">
-                        <span className="min-w-0 truncate">
-                          {it.name} <span className="text-muted">x{it.qty}</span>
-                        </span>
-                        <span className="font-semibold tabular-nums">${fmt(it.price * it.qty)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </details>
-            </li>
-          ))}
-        </ul>
-      )}
+      {orders.status === "loading" && <ListSkeleton />}
+      {orders.status === "error" && <ResourceError message={orders.error} onRetry={orders.reload} />}
+      {orders.status === "ready" &&
+        (orders.data.length === 0 ? (
+          <EmptyState
+            icon={Package}
+            title="Aún no tienes pedidos"
+            text="Cuando compres, aquí verás el estado de cada pedido y su historial."
+            action={
+              <Link to="/catalogo" className="mt-6 inline-flex rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-white transition hover:bg-primary-hover">
+                Explorar el catálogo
+              </Link>
+            }
+          />
+        ) : (
+          <ul className="space-y-4">
+            {orders.data.map((o) => (
+              <li key={o.id}>
+                <OrderRow order={o} />
+              </li>
+            ))}
+          </ul>
+        ))}
     </>
   );
 }
 
-function FavoritosPanel({ wishlist, onRemove, onAddToCart }) {
+/* ------------------------------------------------------------------ */
+/*  Favoritos (contexto compartido, sincronizado con /favorites)       */
+/* ------------------------------------------------------------------ */
+
+function FavoritosPanel({ onAddToCart }) {
+  const { items } = useFavorites();
+  // Los productos de ejemplo se guardan sin su ilustración: se recupera por id
+  const products = items.map((p) => featured.find((f) => f.id === p.id) ?? p);
+
   return (
     <>
       <PanelTitle>Favoritos</PanelTitle>
-      {wishlist.length === 0 ? (
+      {products.length === 0 ? (
         <EmptyState
           icon={Heart}
           title="Todavía no guardas favoritos"
@@ -360,8 +464,8 @@ function FavoritosPanel({ wishlist, onRemove, onAddToCart }) {
         />
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {wishlist.map((p, i) => (
-            <ProductCard key={p.id} product={p} index={i} wished onToggleWish={onRemove} onAdd={onAddToCart} />
+          {products.map((p, i) => (
+            <ProductCard key={p.id} product={p} index={i} wished onToggleWish={() => {}} onAdd={onAddToCart} />
           ))}
         </div>
       )}
@@ -369,53 +473,96 @@ function FavoritosPanel({ wishlist, onRemove, onAddToCart }) {
   );
 }
 
-function DireccionesPanel({ addresses, setAddresses }) {
+/* ------------------------------------------------------------------ */
+/*  Direcciones (GET/POST/PUT/DELETE /addresses y PATCH …/default)     */
+/* ------------------------------------------------------------------ */
+
+// Solo envía los campos opcionales que tienen valor (al editar, también los vacíos para poder limpiarlos)
+const buildPayload = (f, isEdit) => {
+  const out = { label: f.label, recipient: f.recipient.trim(), street: f.street.trim(), city: f.city.trim() };
+  for (const k of ["phone", "sector", "province", "reference"]) {
+    const v = f[k].trim();
+    if (v || isEdit) out[k] = v;
+  }
+  if (f.isDefault) out.isDefault = true;
+  return out;
+};
+
+function DireccionesPanel({ resource }) {
+  const { data: addresses, status, error, reload } = resource;
   const [editing, setEditing] = useState(null); // null | "new" | id
   const [form, setForm] = useState(EMPTY_ADDRESS);
   const [touched, setTouched] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [busyId, setBusyId] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+  const [actionError, setActionError] = useState("");
 
-  const required = ["recipient", "phone", "street", "city", "province"];
-  const errors = Object.fromEntries(required.map((f) => [f, form[f].trim() ? "" : "Campo obligatorio"]));
+  const errors = {
+    recipient: form.recipient.trim().length < 2 ? "Escribe quién recibe (mínimo 2 caracteres)" : "",
+    street: form.street.trim().length < 2 ? "Escribe la calle y el número" : "",
+    city: form.city.trim().length < 2 ? "Escribe la ciudad" : "",
+  };
   const invalid = Object.values(errors).some(Boolean);
 
   const startNew = () => {
     setForm({ ...EMPTY_ADDRESS, isDefault: addresses.length === 0 });
     setTouched(false);
+    setFormError("");
     setEditing("new");
   };
   const startEdit = (a) => {
-    setForm(a);
+    setForm({ ...EMPTY_ADDRESS, ...a });
     setTouched(false);
+    setFormError("");
     setEditing(a.id);
   };
   const set = (f) => (e) => setForm((s) => ({ ...s, [f]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
 
-  const save = (e) => {
+  const save = async (e) => {
     e.preventDefault();
     setTouched(true);
-    if (invalid) return;
-    setAddresses((list) => {
-      const entry = { ...form, id: editing === "new" ? newId() : editing };
-      let next = editing === "new" ? [...list, entry] : list.map((a) => (a.id === editing ? entry : a));
-      if (entry.isDefault) next = next.map((a) => ({ ...a, isDefault: a.id === entry.id }));
-      if (!next.some((a) => a.isDefault) && next[0]) next[0] = { ...next[0], isDefault: true };
-      return next;
-    });
-    setEditing(null);
+    if (invalid || saving) return;
+    setSaving(true);
+    setFormError("");
+    try {
+      if (editing === "new") {
+        await createAddress(buildPayload(form, false));
+      } else {
+        const wasDefault = addresses.find((a) => a.id === editing)?.isDefault;
+        await updateAddress(editing, buildPayload(form, true));
+        if (form.isDefault && !wasDefault) await setDefaultAddress(editing);
+      }
+      setEditing(null);
+      reload();
+    } catch (err) {
+      setFormError(err?.message || "No se pudo guardar la dirección");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const remove = (id) =>
-    setAddresses((list) => {
-      const next = list.filter((a) => a.id !== id);
-      if (next.length && !next.some((a) => a.isDefault)) next[0] = { ...next[0], isDefault: true };
-      return next;
-    });
+  const runAction = async (id, fn) => {
+    setBusyId(id);
+    setActionError("");
+    try {
+      await fn();
+      reload();
+    } catch (err) {
+      setActionError(err?.message || "No se pudo completar la acción");
+    } finally {
+      setBusyId(null);
+      setConfirmId(null);
+    }
+  };
 
   return (
     <>
       <PanelTitle
         aside={
-          editing === null && (
+          editing === null &&
+          status === "ready" && (
             <button
               type="button"
               onClick={startNew}
@@ -432,6 +579,8 @@ function DireccionesPanel({ addresses, setAddresses }) {
       {editing !== null && (
         <form onSubmit={save} noValidate className={`${card} pf-pop mb-6 space-y-5 p-6`}>
           <h3 className="text-lg font-extrabold">{editing === "new" ? "Nueva dirección" : "Editar dirección"}</h3>
+          {formError && <Notice tone="error">{formError}</Notice>}
+
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
               <label htmlFor="addr-label" className="mb-1.5 block text-sm font-semibold">
@@ -444,18 +593,26 @@ function DireccionesPanel({ addresses, setAddresses }) {
               </select>
             </div>
             <TextField label="Quién recibe" value={form.recipient} onChange={set("recipient")} error={touched ? errors.recipient : ""} autoComplete="name" />
-            <TextField label="Teléfono" value={form.phone} onChange={set("phone")} error={touched ? errors.phone : ""} autoComplete="tel" inputMode="tel" />
+            <TextField label="Teléfono (opcional)" value={form.phone} onChange={set("phone")} autoComplete="tel" inputMode="tel" />
             <TextField label="Calle y número" value={form.street} onChange={set("street")} error={touched ? errors.street : ""} autoComplete="street-address" />
-            <TextField label="Sector o ciudad" value={form.city} onChange={set("city")} error={touched ? errors.city : ""} />
-            <TextField label="Provincia" value={form.province} onChange={set("province")} error={touched ? errors.province : ""} />
+            <TextField label="Sector (opcional)" value={form.sector} onChange={set("sector")} />
+            <TextField label="Ciudad" value={form.city} onChange={set("city")} error={touched ? errors.city : ""} />
+            <TextField label="Provincia (opcional)" value={form.province} onChange={set("province")} />
           </div>
-          <TextField label="Referencias (opcional)" value={form.notes} onChange={set("notes")} hint="Ejemplo: portón negro, frente al colmado." />
+          <TextField label="Referencia (opcional)" value={form.reference} onChange={set("reference")} hint="Ejemplo: portón negro, frente al colmado." />
+
           <label className="flex cursor-pointer items-center gap-3 text-sm">
             <input type="checkbox" checked={form.isDefault} onChange={set("isDefault")} className="h-5 w-5 rounded accent-primary" />
             Usar como dirección predeterminada
           </label>
+
           <div className="flex flex-wrap gap-3">
-            <button type="submit" className="rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-white transition hover:bg-primary-hover">
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:opacity-70"
+            >
+              {saving && <Loader2 size={16} className="animate-spin" />}
               Guardar dirección
             </button>
             <button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-border px-6 py-3 text-sm font-semibold transition hover:bg-light">
@@ -465,64 +622,109 @@ function DireccionesPanel({ addresses, setAddresses }) {
         </form>
       )}
 
-      {addresses.length === 0 && editing === null ? (
-        <EmptyState
-          icon={MapPin}
-          title="No tienes direcciones guardadas"
-          text="Guarda una dirección para que el envío sea más rápido al finalizar tu compra."
-        />
-      ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {addresses.map((a) => (
-            <li key={a.id} className={`${card} p-5`}>
-              <div className="flex items-start justify-between gap-3">
-                <p className="flex items-center gap-2 font-bold">
-                  <MapPin size={18} className="text-gaming" /> {a.label}
-                </p>
-                {a.isDefault && (
-                  <span className="rounded-full bg-gaming/12 px-2.5 py-1 text-xs font-bold" style={{ color: "color-mix(in oklab, var(--color-gaming, #7c3aed) 75%, black)" }}>
-                    Predeterminada
-                  </span>
-                )}
-              </div>
-              <p className="mt-3 text-sm font-semibold">{a.recipient}</p>
-              <p className="text-sm text-muted">{a.street}</p>
-              <p className="text-sm text-muted">
-                {a.city}, {a.province}
-              </p>
-              <p className="text-sm text-muted">{a.phone}</p>
-              {a.notes && <p className="mt-1 text-xs text-muted">{a.notes}</p>}
-              <div className="mt-4 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => startEdit(a)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3.5 py-2 text-sm font-semibold transition hover:bg-light"
-                >
-                  <Pencil size={15} /> Editar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => remove(a.id)}
-                  aria-label={`Eliminar dirección ${a.label}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3.5 py-2 text-sm font-semibold text-danger transition hover:border-danger/40 hover:bg-danger/5"
-                >
-                  <Trash2 size={15} /> Eliminar
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+      {actionError && (
+        <div className="mb-4">
+          <Notice tone="error">{actionError}</Notice>
+        </div>
       )}
+
+      {status === "loading" && <ListSkeleton rows={2} />}
+      {status === "error" && <ResourceError message={error} onRetry={reload} />}
+
+      {status === "ready" &&
+        (addresses.length === 0 && editing === null ? (
+          <EmptyState
+            icon={MapPin}
+            title="No tienes direcciones guardadas"
+            text="Guarda una dirección para que el envío sea más rápido al finalizar tu compra."
+          />
+        ) : (
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {addresses.map((a) => {
+              const busy = busyId === a.id;
+              return (
+                <li key={a.id} className={`${card} p-5 ${busy ? "opacity-60" : ""}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="flex items-center gap-2 font-bold">
+                      <MapPin size={18} className="text-gaming" /> {a.label}
+                    </p>
+                    {a.isDefault && (
+                      <span
+                        className="rounded-full bg-gaming/12 px-2.5 py-1 text-xs font-bold"
+                        style={{ color: "color-mix(in oklab, var(--color-gaming, #7c3aed) 75%, black)" }}
+                      >
+                        Predeterminada
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-3 text-sm font-semibold">{a.recipient}</p>
+                  <p className="text-sm text-muted">{a.street}</p>
+                  <p className="text-sm text-muted">{[a.sector, a.city, a.province].filter(Boolean).join(", ")}</p>
+                  {a.phone && <p className="text-sm text-muted">{a.phone}</p>}
+                  {a.reference && <p className="mt-1 text-xs text-muted">{a.reference}</p>}
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(a)}
+                      disabled={busy}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3.5 py-2 text-sm font-semibold transition hover:bg-light disabled:opacity-60"
+                    >
+                      <Pencil size={15} /> Editar
+                    </button>
+                    {!a.isDefault && (
+                      <button
+                        type="button"
+                        onClick={() => runAction(a.id, () => setDefaultAddress(a.id))}
+                        disabled={busy}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3.5 py-2 text-sm font-semibold transition hover:bg-light disabled:opacity-60"
+                      >
+                        {busy ? <Loader2 size={15} className="animate-spin" /> : <Star size={15} />} Predeterminada
+                      </button>
+                    )}
+                    {confirmId === a.id ? (
+                      <span className="inline-flex items-center gap-2 text-sm">
+                        <button
+                          type="button"
+                          onClick={() => runAction(a.id, () => deleteAddress(a.id))}
+                          className="rounded-lg bg-danger px-3.5 py-2 font-semibold text-white transition hover:brightness-110"
+                        >
+                          Sí, eliminar
+                        </button>
+                        <button type="button" onClick={() => setConfirmId(null)} className="rounded-lg px-2 py-2 font-semibold text-muted hover:text-ink">
+                          No
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmId(a.id)}
+                        disabled={busy}
+                        aria-label={`Eliminar dirección ${a.label}`}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3.5 py-2 text-sm font-semibold text-danger transition hover:border-danger/40 hover:bg-danger/5 disabled:opacity-60"
+                      >
+                        <Trash2 size={15} /> Eliminar
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ))}
     </>
   );
 }
 
+/* ------------------------------------------------------------------ */
+/*  Cuenta y seguridad (sin endpoints todavía: ver props de la página) */
+/* ------------------------------------------------------------------ */
+
 function CuentaPanel({ user, onUpdateProfile, onChangePassword }) {
-  // Datos personales
   const [data, setData] = useState({ name: user.name, phone: user.phone ?? "" });
   const [dataStatus, setDataStatus] = useState({ state: "idle", message: "" });
-  const nameError = data.name.trim().length < 2 ? "Escribe tu nombre" : "";
   const [dataTouched, setDataTouched] = useState(false);
+  const nameError = data.name.trim().length < 2 ? "Escribe tu nombre" : "";
 
   const saveData = async (e) => {
     e.preventDefault();
@@ -537,7 +739,6 @@ function CuentaPanel({ user, onUpdateProfile, onChangePassword }) {
     }
   };
 
-  // Contraseña
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [pwTouched, setPwTouched] = useState(false);
   const [pwStatus, setPwStatus] = useState({ state: "idle", message: "" });
@@ -582,22 +783,9 @@ function CuentaPanel({ user, onUpdateProfile, onChangePassword }) {
           <h3 className="text-lg font-extrabold">Datos personales</h3>
           {dataStatus.state === "ok" && <Notice>{dataStatus.message}</Notice>}
           {dataStatus.state === "error" && <Notice tone="error">{dataStatus.message}</Notice>}
-          <TextField
-            label="Nombre"
-            value={data.name}
-            onChange={(e) => setData((d) => ({ ...d, name: e.target.value }))}
-            error={dataTouched ? nameError : ""}
-            autoComplete="name"
-          />
+          <TextField label="Nombre" value={data.name} onChange={(e) => setData((d) => ({ ...d, name: e.target.value }))} error={dataTouched ? nameError : ""} autoComplete="name" />
           <TextField label="Correo electrónico" value={user.email} disabled hint="El correo no se puede cambiar desde aquí." />
-          <TextField
-            label="Teléfono"
-            value={data.phone}
-            onChange={(e) => setData((d) => ({ ...d, phone: e.target.value }))}
-            autoComplete="tel"
-            inputMode="tel"
-            placeholder="+1 (809) 000-0000"
-          />
+          <TextField label="Teléfono" value={data.phone} onChange={(e) => setData((d) => ({ ...d, phone: e.target.value }))} autoComplete="tel" inputMode="tel" placeholder="+1 (809) 000-0000" />
           {submitBtn(dataStatus.state === "loading", "Guardar cambios")}
         </form>
 
@@ -605,31 +793,9 @@ function CuentaPanel({ user, onUpdateProfile, onChangePassword }) {
           <h3 className="text-lg font-extrabold">Cambiar contraseña</h3>
           {pwStatus.state === "ok" && <Notice>{pwStatus.message}</Notice>}
           {pwStatus.state === "error" && <Notice tone="error">{pwStatus.message}</Notice>}
-          <TextField
-            label="Contraseña actual"
-            type="password"
-            autoComplete="current-password"
-            value={pw.current}
-            onChange={(e) => setPw((s) => ({ ...s, current: e.target.value }))}
-            error={pwTouched ? pwErrors.current : ""}
-          />
-          <TextField
-            label="Nueva contraseña"
-            type="password"
-            autoComplete="new-password"
-            value={pw.next}
-            onChange={(e) => setPw((s) => ({ ...s, next: e.target.value }))}
-            error={pwTouched ? pwErrors.next : ""}
-            hint="Mínimo 8 caracteres."
-          />
-          <TextField
-            label="Confirmar nueva contraseña"
-            type="password"
-            autoComplete="new-password"
-            value={pw.confirm}
-            onChange={(e) => setPw((s) => ({ ...s, confirm: e.target.value }))}
-            error={pwTouched ? pwErrors.confirm : ""}
-          />
+          <TextField label="Contraseña actual" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw((s) => ({ ...s, current: e.target.value }))} error={pwTouched ? pwErrors.current : ""} />
+          <TextField label="Nueva contraseña" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw((s) => ({ ...s, next: e.target.value }))} error={pwTouched ? pwErrors.next : ""} hint="Mínimo 8 caracteres." />
+          <TextField label="Confirmar nueva contraseña" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw((s) => ({ ...s, confirm: e.target.value }))} error={pwTouched ? pwErrors.confirm : ""} />
           {submitBtn(pwStatus.state === "loading", "Actualizar contraseña")}
         </form>
       </div>
@@ -641,12 +807,22 @@ function CuentaPanel({ user, onUpdateProfile, onChangePassword }) {
 /*  Vista del perfil                                                   */
 /* ------------------------------------------------------------------ */
 
-function ProfileView({ user, orders, wishlist, onRemoveWishlist, onAddToCart, onUpdateProfile, onChangePassword, onLogout }) {
+function ProfileView({ user, onAddToCart, onUpdateProfile, onChangePassword, onLogout }) {
   const [params, setParams] = useSearchParams();
   const tab = TABS.some((t) => t.id === params.get("tab")) ? params.get("tab") : "resumen";
-  const [addresses, setAddresses] = useStoredList(`apex:addresses:${user.id ?? user.email}`);
   const [loggingOut, setLoggingOut] = useState(false);
-  const panelRef = useRef(null);
+
+  // Se cargan una vez al entrar: alimentan el resumen y los paneles
+  const orders = useResource(async () =>
+    toArray(await getOrders(), "orders")
+      .map(normalizeOrder)
+      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+  );
+  const addresses = useResource(async () =>
+    toArray(await getAddresses(), "addresses")
+      .map(normalizeAddress)
+      .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
+  );
 
   const goTab = (id) => setParams(id === "resumen" ? {} : { tab: id });
   const active = TABS.find((t) => t.id === tab);
@@ -664,7 +840,6 @@ function ProfileView({ user, orders, wishlist, onRemoveWishlist, onAddToCart, on
 
   return (
     <>
-      {/* Encabezado oscuro */}
       <header className="relative overflow-hidden bg-dark text-white">
         <div
           aria-hidden
@@ -677,9 +852,23 @@ function ProfileView({ user, orders, wishlist, onRemoveWishlist, onAddToCart, on
         <div className="relative mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-5 px-6 py-10 sm:py-14">
           <Avatar user={user} />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-3xl font-extrabold tracking-tight sm:text-4xl">{user.name}</h1>
+            <h1 className="truncate text-3xl font-extrabold tracking-tight sm:text-4xl flex items-center gap-3">
+              {user.name}
+              {user.role === "ADMIN" || user.role === "SUPER_ADMIN" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-white shadow-lg shadow-primary/40">
+                  <User size={12} className="mt-0.5" /> {user.role === "SUPER_ADMIN" ? "Super Admin" : "Administrador"}
+                </span>
+              ) : null}
+            </h1>
             <p className="mt-1 truncate text-slate-400">{user.email}</p>
             {since && <p className="mt-2 text-sm text-slate-500">Miembro desde {since}</p>}
+            {user.role === "ADMIN" || user.role === "SUPER_ADMIN" ? (
+              <p className="mt-2 text-sm text-primary font-semibold">
+                <Link to="/admin" className="hover:underline">
+                  Acceder al panel de administración
+                </Link>
+              </p>
+            ) : null}
           </div>
           <button
             type="button"
@@ -694,7 +883,6 @@ function ProfileView({ user, orders, wishlist, onRemoveWishlist, onAddToCart, on
       </header>
 
       <div className="mx-auto grid max-w-7xl gap-8 px-6 py-10 lg:grid-cols-[16rem_1fr] lg:py-14">
-        {/* Navegación */}
         <nav aria-label="Secciones del perfil" className="-mx-6 overflow-x-auto px-6 lg:mx-0 lg:overflow-visible lg:px-0">
           <div role="tablist" aria-orientation="vertical" className="flex gap-2 lg:sticky lg:top-28 lg:flex-col">
             {TABS.map(({ id, label, icon: Icon, c }) => {
@@ -708,7 +896,7 @@ function ProfileView({ user, orders, wishlist, onRemoveWishlist, onAddToCart, on
                   type="button"
                   onClick={() => goTab(id)}
                   style={{ "--c": c }}
-                  className={`pf-tab flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                  className={`flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                     on ? "bg-surface shadow-md shadow-ink/5" : "text-muted hover:bg-surface/70 hover:text-ink"
                   }`}
                 >
@@ -729,12 +917,11 @@ function ProfileView({ user, orders, wishlist, onRemoveWishlist, onAddToCart, on
           </div>
         </nav>
 
-        {/* Panel */}
-        <section id="perfil-panel" role="tabpanel" aria-label={active.label} ref={panelRef} key={tab} className="pf-rise min-w-0">
-          {tab === "resumen" && <ResumenPanel user={user} orders={orders} wishlist={wishlist} addresses={addresses} />}
+        <section id="perfil-panel" role="tabpanel" aria-label={active.label} key={tab} className="pf-rise min-w-0">
+          {tab === "resumen" && <ResumenPanel user={user} orders={orders} addresses={addresses} />}
           {tab === "pedidos" && <PedidosPanel orders={orders} />}
-          {tab === "favoritos" && <FavoritosPanel wishlist={wishlist} onRemove={onRemoveWishlist} onAddToCart={onAddToCart} />}
-          {tab === "direcciones" && <DireccionesPanel addresses={addresses} setAddresses={setAddresses} />}
+          {tab === "favoritos" && <FavoritosPanel onAddToCart={onAddToCart} />}
+          {tab === "direcciones" && <DireccionesPanel resource={addresses} />}
           {tab === "cuenta" && <CuentaPanel user={user} onUpdateProfile={onUpdateProfile} onChangePassword={onChangePassword} />}
         </section>
       </div>
@@ -744,33 +931,23 @@ function ProfileView({ user, orders, wishlist, onRemoveWishlist, onAddToCart, on
 
 /* ------------------------------------------------------------------ */
 /*  Página                                                             */
-/*                                                                     */
-/*  Ruta sugerida:  <Route path="/perfil" element={<PerfilPage />} />  */
-/*                                                                     */
-/*  Props (todas opcionales; conéctalas a tu backend cuando existan):  */
-/*   orders: [{ id, number, createdAt, status, total, items:[...] }]   */
-/*   wishlist: productos guardados (misma forma que en el catálogo)    */
-/*   onRemoveWishlist(product), onAddToCart(product)                   */
-/*   onUpdateProfile({ name, phone }), onChangePassword({...})         */
+/*  Ruta: <Route path="/perfil" element={<PerfilPage />} />            */
+/*  Conectado a la API: direcciones, pedidos, favoritos, datos y       */
+/*  contraseña (PATCH /profile/me y PATCH /profile/password).          */
 /* ------------------------------------------------------------------ */
 
-export default function PerfilPage({
-  orders = [],
-  wishlist = [],
-  onRemoveWishlist = () => {},
-  onAddToCart = () => {},
-  onUpdateProfile,
-  onChangePassword,
-}) {
+export default function PerfilPage({ onAddToCart = () => {}, onUpdateProfile, onChangePassword }) {
   const { user, status, signOut, updateUser } = useAuth();
   const navigate = useNavigate();
 
-  // Sin endpoints todavía: actualiza el perfil en memoria y simula el cambio de contraseña
   const handleUpdateProfile = async (patch) => {
-    if (onUpdateProfile) await onUpdateProfile(patch);
-    updateUser(patch);
+    if (onUpdateProfile) return onUpdateProfile(patch);
+    const data = await apiUpdateProfile(patch);
+    updateUser(data?.data ?? data);
+    return data;
   };
-  const handleChangePassword = onChangePassword ?? (() => new Promise((r) => setTimeout(r, 800)));
+  const handleChangePassword = (payload) =>
+    onChangePassword ? onChangePassword(payload) : apiChangePassword(payload);
 
   const handleLogout = async () => {
     await signOut();
@@ -826,9 +1003,6 @@ export default function PerfilPage({
         <ProfileView
           key={user.id ?? user.email}
           user={user}
-          orders={orders}
-          wishlist={wishlist}
-          onRemoveWishlist={onRemoveWishlist}
           onAddToCart={onAddToCart}
           onUpdateProfile={handleUpdateProfile}
           onChangePassword={handleChangePassword}

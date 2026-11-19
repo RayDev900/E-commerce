@@ -1,20 +1,10 @@
-const API_URL = import.meta.env.VITE_API_URL;
+import { request } from './apiClient.js';
 
-async function request(path, options = {}) {
-  const res = await fetch(`${API_URL}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  });
-
-  const data = await res.json();
-
-  if (!res.ok) {
-    throw new Error(data.error || 'Error en la petición');
-  }
-  return data;
-}
+// Usa el apiClient compartido: adjunta el accessToken y refresca la sesión si vence.
 
 export const getAllProducts = () => request('/products');
+
+export const getProductById = (id) => request(`/products/${id}`);
 
 export const getProductsByCategory = (categoryId) =>
   request(`/products/category/${categoryId}`);
