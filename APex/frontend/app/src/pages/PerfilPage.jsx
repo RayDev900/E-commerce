@@ -23,7 +23,7 @@ import {
 
 import { useAuth } from "../context/AuthContext";
 import { useFavorites } from "../context/FavoritesContext";
-import { ProductCard, featured, fmt } from "./landing/ProductSection";
+import { ProductCard, fmt } from "./landing/ProductSection";
 import {
   createAddress,
   deleteAddress,
@@ -445,8 +445,8 @@ function PedidosPanel({ orders }) {
 
 function FavoritosPanel({ onAddToCart }) {
   const { items } = useFavorites();
-  // Los productos de ejemplo se guardan sin su ilustración: se recupera por id
-  const products = items.map((p) => featured.find((f) => f.id === p.id) ?? p);
+  // Los favoritos ya vienen normalizados desde la API (con su image real).
+  const products = items;
 
   return (
     <>

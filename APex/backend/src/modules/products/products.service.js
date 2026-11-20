@@ -26,6 +26,15 @@ const getAllProducts = async () => {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** Productos destacados para el carrusel del home (fotos reales desde la BD) */
+const getFeaturedProducts = async () => {
+    return await prisma.product.findMany({
+        where: { isActive: true, isFeatured: true },
+        include: CARD_INCLUDE,
+        orderBy: { createdAt: "desc" },
+    });
+}
+
 const getProductByCategory = async (categoryId) => {
     // Acepta un id de categoría (UUID) o un slug ("laptops")
     const where = UUID_RE.test(categoryId)
@@ -255,6 +264,7 @@ async function updateProductImageAlt(productId, imageId, altText) {
 
 export default {
     getAllProducts,
+    getFeaturedProducts,
     getProductByCategory,
     getProductBySlug,
     getProductsBySpecs,

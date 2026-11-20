@@ -4,6 +4,8 @@ import { request } from './apiClient.js';
 
 export const getAllProducts = () => request('/products');
 
+export const getFeaturedProducts = () => request('/products/featured');
+
 export const getProductById = (id) => request(`/products/${id}`);
 
 export const getProductsByCategory = (categoryId) =>

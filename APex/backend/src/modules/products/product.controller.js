@@ -45,6 +45,15 @@ export const getAllProducts = async (req, res) => {
     }
 }
 
+export const getFeaturedProducts = async (req, res) => {
+    try {
+        const products = await productService.getFeaturedProducts();
+        res.status(200).json(products);
+    } catch (error) {
+        handleError(res, error, 'Error al obtener productos destacados');
+    }
+}
+
 export const getProductByCategory = async (req, res) => {
     try {
         const { category } = req.params;

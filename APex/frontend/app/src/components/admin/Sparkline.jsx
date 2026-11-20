@@ -16,7 +16,7 @@ export function Sparkline({ values, tone = "var(--color-tech, #22d3ee)", classNa
     <svg
       viewBox="0 0 100 40"
       preserveAspectRatio="none"
-      className={`mt-6 h-24 ${className}`}
+      className={`mt-6 block h-24 w-full ${className}`}
       role="img"
       aria-label={`Tendencia de ventas: ${values.length} puntos`}
     >

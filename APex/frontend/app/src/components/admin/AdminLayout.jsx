@@ -40,6 +40,13 @@ export function AdminLayout() {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  // Estilo compartido por TODOS los enlaces del sidebar para que iconos y
+  // textos queden en la misma columna (colapsado: sólo iconos centrados).
+  const itemBase =
+    "flex items-center gap-3 rounded-lg py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tech";
+  const itemPadding = collapsed ? "justify-center px-0" : "px-3";
+  const iconWrap = "flex w-6 shrink-0 items-center justify-center";
+
   const isAdmin = user && (user.role === "ADMIN" || user.role === "SUPER_ADMIN");
   if (!isAdmin) return null;
 
@@ -105,11 +112,15 @@ export function AdminLayout() {
                     to={to}
                     end={to === "/admin"}
                     className={({ isActive: navActive }) =>
-                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tech min-w-[" + (collapsed ? "36px" : "auto") + "] justify-center " + (collapsed ? "px-0" : "px-3") + " " + (navActive ? "bg-white/10 text-white border-l-3 border-l-blue-500 pl-2.5" : "text-slate-400 hover:bg-white/5 hover:text-white")
+                      `${itemBase} ${itemPadding} ${
+                        navActive
+                          ? "bg-white/10 text-white shadow-[inset_3px_0_0_0_#3b82f6]"
+                          : "text-slate-400 hover:bg-white/5 hover:text-white"
+                      }`
                     }
                   >
-                    <div className={"flex items-center justify-center w-6 " + (collapsed ? "mx-auto" : "")}>
-                      <Icon size={18} className={isActive ? "text-white" : "text-slate-400 group-hover:text-white"} />
+                    <div className={iconWrap}>
+                      <Icon size={18} className={isActive ? "text-white" : "text-slate-400"} />
                     </div>
                     {!collapsed && <span>{label}</span>}
                   </NavLink>
@@ -121,21 +132,23 @@ export function AdminLayout() {
           <Link
             to="/"
             title={collapsed ? "Ir a la landing" : undefined}
-            className={"mt-2 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-400 transition-colors hover:bg-white/5 hover:text-white " + (collapsed ? "justify-center px-0" : "")}
+            className={`mt-2 ${itemBase} ${itemPadding} text-slate-400 hover:bg-white/5 hover:text-white`}
           >
-            <div className={"flex items-center justify-center w-6 " + (collapsed ? "mx-auto" : "")}>
+            <div className={iconWrap}>
               <Store size={18} />
             </div>
             {!collapsed && <span>Ir a la landing</span>}
           </Link>
 
-          <div className="mt-2 px-2 border-t border-white/10 pt-4">
+          <div className="mt-2 border-t border-white/10 pt-4">
             <button
               type="button"
               onClick={handleSignOut}
-              className={"flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-rose-400 transition hover:bg-rose-500/10 hover:text-rose-300 " + (collapsed ? "justify-center px-0 min-w-[36px]" : "justify-start w-full")}
+              className={`${itemBase} ${itemPadding} w-full text-rose-400 hover:bg-rose-500/10 hover:text-rose-300`}
             >
-              <LogOut size={16} className="text-white" />
+              <div className={iconWrap}>
+                <LogOut size={18} className="text-white" />
+              </div>
               {!collapsed && <span>Cerrar sesión</span>}
             </button>
           </div>

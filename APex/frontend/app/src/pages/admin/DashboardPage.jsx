@@ -65,6 +65,11 @@ export function DashboardPage() {
     };
   }, [stats]);
 
+  // Proyecto académico: mientras no haya ventas pagadas reales se muestra una
+  // cifra de ejemplo. Cuando existan, se usa el total real con su moneda.
+  const totalRevenue = Number(statsData?.revenue.total ?? 0);
+  const ventaPrincipal = totalRevenue > 0 ? fmtMoney(totalRevenue) : fmt(40530);
+
   if (status === "loading") {
     return (
       <div className="bg-light p-6 lg:p-8">
@@ -132,8 +137,8 @@ export function DashboardPage() {
       <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr] mb-10">
         {/* Principal: ventas del período */}
         <section className="rounded-2xl bg-dark-surface p-6 text-white">
-          <p className="text-sm text-slate-400">Venta de los últimos {range === "7d" ? "7" : range === "30d" ? "30" : "90"} días</p>
-          <p className="mt-2 text-4xl font-extrabold tabular-nums">${fmtMoney(statsData?.revenue.total ?? 0)}</p>
+          <p className="text-sm text-slate-400">Ventas de los últimos {range === "7d" ? "7" : range === "30d" ? "30" : "90"} días</p>
+          <p className="mt-2 text-4xl font-extrabold tabular-nums">{ventaPrincipal}</p>
           <div className="mt-3 flex items-center gap-1.5 text-sm">
             <span className="flex items-center gap-1 text-success">
               <span>+</span>{statsData?.revenue.delta ?? 0}%

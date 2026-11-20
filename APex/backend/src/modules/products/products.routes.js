@@ -26,6 +26,7 @@ const handleUpload = (req, res, next) => {
 
 // Rutas públicas (lectura)
 productRouter.get('/', productController.getAllProducts);
+productRouter.get('/featured', productController.getFeaturedProducts);
 productRouter.get('/category/:category', productController.getProductByCategory);
 productRouter.get('/slug/:slug', productController.getProductBySlug);
 productRouter.get('/specs', productController.getProductsBySpecs);

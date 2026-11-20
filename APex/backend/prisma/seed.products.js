@@ -102,7 +102,7 @@ async function main() {
         peso: "1.10 kg",
       },
       isActive: true,
-      isFeatured: true,
+      isFeatured: false,
       images: [
         { url: "https://ejemplo.com/imagenes/asus-zenbook-13-1.jpg", altText: "ASUS Zenbook 13 OLED frontal", sortOrder: 1, isPrimary: true },
         { url: "https://ejemplo.com/imagenes/asus-zenbook-13-2.jpg", altText: "ASUS Zenbook 13 OLED teclado", sortOrder: 2, isPrimary: false },
@@ -130,7 +130,7 @@ async function main() {
         sistemaOperativo: "Windows 11 Home",
       },
       isActive: true,
-      isFeatured: true,
+      isFeatured: false,
       images: [
         { url: "https://ejemplo.com/imagenes/msi-gf63-1.jpg", altText: "MSI GF63 Thin Gaming", sortOrder: 1, isPrimary: true },
       ],
@@ -183,7 +183,7 @@ async function main() {
         sistemaOperativo: "Windows 11 Home",
       },
       isActive: true,
-      isFeatured: true,
+      isFeatured: false,
       images: [
         { url: "https://ejemplo.com/imagenes/rog-strix-g16-1.jpg", altText: "ASUS ROG Strix G16", sortOrder: 1, isPrimary: true },
       ],
@@ -210,7 +210,7 @@ async function main() {
         sistemaOperativo: "Windows 11 Home",
       },
       isActive: true,
-      isFeatured: true,
+      isFeatured: false,
       images: [
         { url: "https://ejemplo.com/imagenes/msi-mag-infinite-1.jpg", altText: "PC Desktop MSI MAG Infinite", sortOrder: 1, isPrimary: true },
       ],
@@ -392,7 +392,7 @@ async function main() {
         conectividad: "HDMI 2.1, DisplayPort 1.4, USB-C",
       },
       isActive: true,
-      isFeatured: true,
+      isFeatured: false,
       images: [
         { url: "https://ejemplo.com/imagenes/lg-27gn950-1.jpg", altText: "Monitor LG UltraGear 27 4K", sortOrder: 1, isPrimary: true },
       ],

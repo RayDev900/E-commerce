@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, CircuitBoard, Cpu, Keyboard, Mouse } from "lucide-react";
 
-import { featured, fmt } from "./ProductSection";
+import { fmt } from "./ProductSection";
+import { getFeaturedProducts } from "../../services/product.service.js";
+import { normalize } from "../../utils/products.js";
+import pcImage from "../../../assets/pc.png";
 
-/* ------------------------------------------------------------------ */
-/*  Datos (de ejemplo, sin API). Edítalos cuando quieras.              */
-/* ------------------------------------------------------------------ */
-
-// La oferta destacada sale de `featured`, para que precio y descuento
-// coincidan con el carrusel y con la página de detalle.
-const DEAL_ID = "a1000000-0000-4000-8000-000000000001";
+// La oferta destacada se resuelve por slug desde /api/products/featured,
+// igual que el carrusel y la ficha de producto.
+const DEAL_SLUG = "titan-obsidian-x";
 const DEAL_TOTAL_UNITS = 20; // unidades que entraron en la promoción
 
 // "Hasta -X%" por categoría. Cada mosaico lleva al catálogo con ese filtro.
@@ -88,13 +87,31 @@ function Unit({ value, label }) {
 
 export default function OfertasSection({ endsAt }) {
   const { days, hours, minutes, seconds, done } = useCountdown(endsAt);
-  const deal = featured.find((p) => p.id === DEAL_ID);
+  const [deal, setDeal] = useState(null);
+
+  useEffect(() => {
+    let ignore = false;
+    getFeaturedProducts()
+      .then((data) => {
+        const list = Array.isArray(data) ? data : data?.products ?? data?.data ?? [];
+        const found = list.find((p) => p.slug === DEAL_SLUG);
+        if (!ignore && found) setDeal(normalize(found));
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const gridRef = useRef(null);
-  const [shown, setShown] = useState(false);
+  // Arranca visible: la animación de entrada es decorativa, no debe poder
+  // dejar la sección vacía si el IntersectionObserver no dispara.
+  const [shown, setShown] = useState(true);
 
-  // Las tarjetas entran (y la barra de stock se llena) cuando la sección aparece en pantalla
+  // Las tarjetas entran (y la barra de stock se llena) cuando la sección aparece en pantalla.
+  // Depende de `deal`: mientras es null el componente no renderiza y el ref aún no existe.
   useEffect(() => {
+    if (!deal) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced || !("IntersectionObserver" in window)) {
       setShown(true);
@@ -110,8 +127,14 @@ export default function OfertasSection({ endsAt }) {
       { threshold: 0.2 }
     );
     if (gridRef.current) io.observe(gridRef.current);
-    return () => io.disconnect();
-  }, []);
+    // Respaldo: si el observer no dispara (pestaña en segundo plano, navegador
+    // headless, etc.) el contenido igual debe ser visible.
+    const fallback = setTimeout(() => setShown(true), 1200);
+    return () => {
+      clearTimeout(fallback);
+      io.disconnect();
+    };
+  }, [deal]);
 
   if (!deal) return null;
 
@@ -290,7 +313,13 @@ export default function OfertasSection({ endsAt }) {
                     -{discount}%
                   </span>
                 )}
-                <div className="of-bob relative h-56 sm:h-72">{deal.art}</div>
+                <div className="of-bob relative grid h-56 place-items-center sm:h-72">
+                  <img
+                    src={pcImage}
+                    alt="PC gamer Titan Obsidian X"
+                    className="h-full w-full object-contain drop-shadow-2xl"
+                  />
+                </div>
 
                 {discount > 0 && (
                   <div className="absolute bottom-5 left-5 grid h-16 w-16 place-items-center">

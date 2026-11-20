@@ -1,11 +1,11 @@
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import './App.css'
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import Navbar from "./components/Navbar"
 import InfiniteS from "./components/InfiniteS"
 import Hero from "./pages/landing/Hero"
 import Category from "./pages/landing/Category"
-import ProductSection from "./pages/landing/ProductSection"
+import ProductSection, { SkeletonCard } from "./pages/landing/ProductSection"
 import CatalogoPage from "./pages/catalogo"
 import ProductoDetallePage from "./components/ProductDetail"
 import Ofertas from "./pages/landing/Ofertas.jsx"
@@ -35,17 +35,55 @@ import { useCart } from "./context/CartContext.jsx"
 import { ProtectedRoute } from "./components/ProtectedRoute.jsx"
 import { RequireRole } from "./components/admin/RequireRole.jsx"
 import { restoreSession } from "./services/auth.service.js"
+import { getFeaturedProducts } from "./services/product.service.js"
+import { toList } from "./utils/products.js"
+
 function HomePage({ onAddToCart, onToggleWishlist, wishlist }) {
+  // Los destacados viven en la BD: se cargan por /api/products/featured.
+  const [featured, setFeatured] = useState([])
+  const [featuredStatus, setFeaturedStatus] = useState("loading")
+
+  useEffect(() => {
+    let ignore = false
+    getFeaturedProducts()
+      .then((data) => {
+        if (ignore) return
+        setFeatured(toList(data))
+        setFeaturedStatus("ready")
+      })
+      .catch(() => {
+        if (!ignore) setFeaturedStatus("error")
+      })
+    return () => {
+      ignore = true
+    }
+  }, [])
+
   return (
     <>
       <InfiniteS />
       <Hero />
       <Category />
-      <ProductSection
-        onAddToCart={onAddToCart}
-        onToggleWishlist={onToggleWishlist}
-        wishlist={wishlist}
-      />
+      {featuredStatus === "loading" && (
+        <section className="bg-surface px-6 py-16 sm:py-20" aria-busy="true">
+          <div className="mx-auto max-w-7xl">
+            <div className="h-9 w-72 rounded bg-light" />
+            <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <SkeletonCard key={i} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+      {featuredStatus === "ready" && (
+        <ProductSection
+          products={featured}
+          onAddToCart={onAddToCart}
+          onToggleWishlist={onToggleWishlist}
+          wishlist={wishlist}
+        />
+      )}
       <Ofertas />
       <Contacto />
       <Footer />
