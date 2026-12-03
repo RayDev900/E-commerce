@@ -1,6 +1,4 @@
-import { request, refreshSession, setAccessToken } from './apiClient.js';
-
-const API_URL = import.meta.env.VITE_API_URL;
+import { request, refreshSession, setAccessToken, buildApiUrl } from '../lib/api.js';
 
 export const register = async ({ name, email, password }) => {
   return request('/auth/register', {
@@ -29,7 +27,7 @@ export const logout = async () => {
 export const restoreSession = () => refreshSession();
 
 export const loginWithGoogle = () => {
-  window.location.href = `${API_URL}/auth/google`;
+  window.location.href = buildApiUrl('/auth/google');
 };
 
 export const forgotPassword = (email) =>

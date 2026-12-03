@@ -12,5 +12,8 @@ export default defineConfig({
   engine: "classic",
   datasource: {
     url: env("DATABASE_URL"),
+    // Prisma 6: el CLI usa directUrl para migrate/db push/Studio (sin pooler).
+    // Se lee sin env() para que `prisma generate` no falle si aún no se configuró.
+    directUrl: process.env["DATABASE_URL_UNPOOLED"] ?? "",
   },
 });

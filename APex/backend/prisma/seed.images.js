@@ -11,14 +11,12 @@
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
-import { PrismaClient } from "@prisma/client";
 import {
   PRODUCT_IMAGE_IDS,
   FALLBACK_IMAGE_ID,
   unsplashUrl,
 } from "./product-images.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../src/config/prisma.js";
 const UPLOAD_DIR = path.resolve(process.cwd(), "uploads", "products");
 
 /* ------------------------------- firmas -------------------------------- */

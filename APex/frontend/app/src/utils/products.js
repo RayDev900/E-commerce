@@ -1,10 +1,9 @@
 /* Utilidades de productos compartidas (sin dependencias de React).
    Las usan ProductosSection, CatalogoPage, ProductoDetallePage, el perfil y FavoritesContext. */
 
-const API_URL = import.meta.env.VITE_API_URL ?? "";
+import { API_ORIGIN } from "../lib/api.js";
 
-/** Origen del backend (VITE_API_URL sin el sufijo /api) */
-export const API_ORIGIN = API_URL.replace(/\/api\/?$/, "");
+/** Origen del backend (VITE_API_URL sin el sufijo /api), centralizado en src/lib/api.js */
 
 /**
  * Convierte una URL de imagen guardada en la DB en una URL absoluta usable por <img>.

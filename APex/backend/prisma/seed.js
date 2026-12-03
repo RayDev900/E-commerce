@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcrypt";
-
-const prisma = new PrismaClient();
+import { prisma } from "../src/config/prisma.js";
 
 async function main() {
   const email = process.env.SEED_ADMIN_EMAIL;

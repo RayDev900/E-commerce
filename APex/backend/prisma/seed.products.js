@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
 import { PRODUCT_IMAGE_IDS, FALLBACK_IMAGE_ID, unsplashUrl } from "./product-images.js";
-
-const prisma = new PrismaClient();
+import { prisma } from "../src/config/prisma.js";
 
 async function main() {
   // 1. Categorías de tecnología (idempotente por slug)
