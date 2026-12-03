@@ -10,10 +10,28 @@
  * `request` desde src/services/apiClient.js, que reexporta este módulo.
  */
 
-const RAW_API_URL = import.meta.env.VITE_API_URL ?? "";
+/**
+ * Base de la API en un solo lugar.
+ * - Producción: SOLO import.meta.env.VITE_API_URL (nunca un localhost horneado).
+ * - Desarrollo: fallback a http://localhost:4000 si no hay variable.
+ * - Se normaliza para terminar en un único "/api", con o sin barra final.
+ */
+const DEV_FALLBACK = "http://localhost:4000";
+const configured = String(import.meta.env.VITE_API_URL ?? "").trim();
 
-/** Base de la API, p. ej. https://mi-backend.vercel.app/api */
-export const API_URL = RAW_API_URL.replace(/\/+$/, "");
+function normalizeApiBase(raw) {
+  const base = String(raw ?? "").trim().replace(/\/+$/, "");
+  if (!base) return "";
+  // Quita repeticiones de /api al final y deja una sola.
+  const normalized = base.replace(/(?:\/api)+$/i, "/api");
+  return normalized.toLowerCase().endsWith("/api") ? normalized : `${normalized}/api`;
+}
+
+export const API_URL = normalizeApiBase(configured || (import.meta.env.DEV ? DEV_FALLBACK : ""));
+
+if (!configured && import.meta.env.PROD) {
+  console.warn("VITE_API_URL no configurado: las llamadas a la API no tienen base absoluta.");
+}
 
 /** Origen del backend sin el sufijo /api (para imágenes y OAuth) */
 export const API_ORIGIN = API_URL.replace(/\/api\/?$/, "");
@@ -161,8 +179,9 @@ export async function request(path, options = {}, retry = true) {
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
 
   const res = await fetchWithWakeUp(path, {
-    credentials: "include",
     ...options,
+    // Las cookies del refresh token se envían siempre.
+    credentials: "include",
     headers: {
       // Con FormData el navegador pone el boundary; no fijar Content-Type manualmente
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
