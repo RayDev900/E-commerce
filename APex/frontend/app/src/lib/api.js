@@ -12,11 +12,9 @@
 
 /**
  * Base de la API en un solo lugar.
- * - Producción: SOLO import.meta.env.VITE_API_URL (nunca un localhost horneado).
- * - Desarrollo: fallback a http://localhost:4000 si no hay variable.
+ * - Se lee únicamente de VITE_API_URL (copia .env.example a .env; en Vercel define la variable).
  * - Se normaliza para terminar en un único "/api", con o sin barra final.
  */
-const DEV_FALLBACK = "http://localhost:4000";
 const configured = String(import.meta.env.VITE_API_URL ?? "").trim();
 
 function normalizeApiBase(raw) {
@@ -27,11 +25,7 @@ function normalizeApiBase(raw) {
   return normalized.toLowerCase().endsWith("/api") ? normalized : `${normalized}/api`;
 }
 
-export const API_URL = normalizeApiBase(configured || (import.meta.env.DEV ? DEV_FALLBACK : ""));
-
-if (!configured && import.meta.env.PROD) {
-  console.warn("VITE_API_URL no configurado: las llamadas a la API no tienen base absoluta.");
-}
+export const API_URL = normalizeApiBase(configured);
 
 /** Origen del backend sin el sufijo /api (para imágenes y OAuth) */
 export const API_ORIGIN = API_URL.replace(/\/api\/?$/, "");
