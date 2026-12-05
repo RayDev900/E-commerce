@@ -5,12 +5,14 @@ import * as authServices from "./auth.service.js";
 // este módulo según el orden de imports de dotenv.
 const clientUrl = () => process.env.CLIENT_URL || "http://localhost:5173";
 
+const isProduction = process.env.NODE_ENV === "production";
+
 const cookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  // "lax" es necesario para que la cookie de refresh llegue tras el redirect
-  // de Google cuando frontend y backend están en dominios distintos.
-  sameSite: "lax",
+  secure: isProduction,
+  // En producción el front y el API están en dominios distintos: la cookie
+  // de refresh debe enviarse cross-site. En local basta con "lax" (redirect de Google).
+  sameSite: isProduction ? "none" : "lax",
   maxAge: 7 * 24 * 60 * 60 * 1000,
   path: "/",
 };

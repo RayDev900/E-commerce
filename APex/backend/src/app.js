@@ -17,12 +17,46 @@ dotenv.config();
 
 const app = express();
 
+// Detrás de Render/Nginx: necesario para respetar X-Forwarded-Proto
+// y marcar la cookie de refresh como Secure correctamente.
+app.set("trust proxy", 1);
+
 // Carpeta pública de archivos subidos (imágenes de productos)
 const uploadsDir = path.resolve(process.cwd(), "uploads");
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 app.use(express.json());
 app.use(cookieParser());
+
+// Orígenes permitidos: FRONT_URL (lista separada por comas) y, en desarrollo, el Vite local.
+const VERCEL_PREVIEW_ORIGIN = /^https:\/\/e-commerce-[a-z0-9]+-raydevs-projects-960b1397\.vercel\.app$/;
+
+function allowedOrigins() {
+  const origins = String(process.env.FRONT_URL ?? "")
+    .split(",")
+    .map((url) => url.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  if (process.env.NODE_ENV !== "production") origins.push("http://localhost:5173");
+  return origins;
+}
+
+// CORS va ANTES de las rutas: el middleware de `cors` responde también al preflight OPTIONS.
+app.use(cors({
+  origin: (origin, cb) => {
+    // curl / healthchecks / same-origin no envían Origin: se permiten.
+    if (!origin) return cb(null, true);
+    const normalized = origin.replace(/\/+$/, "");
+    if (allowedOrigins().includes(normalized) || VERCEL_PREVIEW_ORIGIN.test(normalized)) {
+      return cb(null, true);
+    }
+    // Rechazar sin lanzar: el navegador simplemente no recibe Access-Control-Allow-Origin.
+    return cb(null, false);
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+}));
+
 // Las respuestas de la API son dinámicas y personalizadas: nunca cachear ni revalidar
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -30,12 +64,6 @@ app.use("/api", (req, res, next) => {
 });
 // Sin ETags: la revalidación con cuerpo vacío (304) puede dejar el navegador con datos obsoletos
 app.disable("etag");
-app.use(cors({
-  origin: process.env.CLIENT_URL || "http://localhost:5173",
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
-}));
 app.use(passport.initialize());
 app.use(
   "/uploads",
