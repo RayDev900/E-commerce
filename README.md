@@ -2,7 +2,7 @@
 
 Plataforma de comercio electrónico especializada en tecnología y hardware de cómputo (laptops, componentes de PC, periféricos gamer y monitores). Desarrollada con una arquitectura moderna basada en **React + Vite + Tailwind CSS** en el frontend y **Express + Prisma + PostgreSQL (Neon)** en el backend, con despliegue en **Vercel** y **Render**.
 
-> ⚠️ Nota: Este proyecto tiene fines académicos. Incluye cuentas de demostración con credenciales débiles por diseño intencional. No se recomienda su uso en entornos de producción sin realizar las rotaciones de secretos y el endurecimiento de seguridad indicados en este documento.
+> ⚠️ Nota: Este proyecto tiene fines demostrativos. Incluye cuentas de demostración con credenciales débiles por diseño intencional. No se recomienda su uso en entornos de producción sin realizar las rotaciones de secretos y el endurecimiento de seguridad indicados en este documento.
 
 ---
 
