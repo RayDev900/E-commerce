@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+/src/generated/prisma
+
+# Archivos subidos por usuarios (solo la carpeta, no el contenido)
+uploads/*
+!uploads/products/
+uploads/products/*
+!uploads/products/.gitkeep

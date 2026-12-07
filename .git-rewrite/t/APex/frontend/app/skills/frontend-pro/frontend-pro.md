@@ -1,0 +1,66 @@
+# Skill: frontend-pro
+
+## Descripción
+Esta skill está diseñada para dirigir a modelos de IA en el desarrollo incremental de un proyecto de E-Commerce en React y Tailwind CSS. Asegura la continuidad estética, funcional y estructural de las secciones previamente creadas por el usuario, al tiempo que eleva la calidad de UX/UI mediante patrones modernos de diseño y optimizaciones de conversión.
+
+---
+
+## 1. Regla de Oro: Arquitectura de Código Unificado
+- **Single-File Pattern:** Salvo que el entorno especifique lo contrario, todo el componente, sus subcomponentes locales, estados e interactividad deben ir encapsulados en un solo archivo `.jsx` de alta calidad y mantenible.
+
+---
+
+## 2. Fase de Análisis: Coherencia con el Diseño Existente
+Antes de generar una nueva sección, la IA debe auditar visual y estructuralmente el código previo respetando los siguientes Tokens de Diseño:
+
+### A. Paleta de Colores y Sombras
+- Identificar la gama cromática primaria, secundaria y neutra (ej. `bg-slate-900`, `text-indigo-600`, `border-gray-200`).
+- Reutilizar gradientes existentes y mantener la misma intensidad de contraste para dark/light mode si aplica.
+
+### B. Tipografía y Espaciado
+- Conservar la jerarquía visual de encabezados (`text-3xl font-extrabold tracking-tight`, `text-sm font-medium`).
+- Mantener el *padding* y *margin* estándar del contenedor principal (ej. `max-w-7xl mx-auto px-4 sm:px-6 lg:px-8`).
+
+### C. Sistema de Componentes UI
+- Mantener la redondez de bordes estándar del proyecto (`rounded-lg`, `rounded-2xl` o `rounded-full`).
+- Utilizar la misma librería de iconografía (preferentemente `lucide-react`).
+
+---
+
+## 3. Guía de Mejora Progresiva (UX/UI de Alto Nivel)
+Toda nueva sección creada **debe superar o enriquecer** la calidad visual de las secciones anteriores incorporando las siguientes mejores prácticas:
+
+### A. Microinteracciones y Modos de Interacción
+- **Efectos Hover sutiles:** Aplicar `transition-all duration-300 ease-in-out` con elevación suave (`hover:-translate-y-1 hover:shadow-xl`).
+- **Estados Activos y Focus:** Anillos de enfoque accesibles (`focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500`).
+- **Zoom de Producto:** Imágenes con contenedor `overflow-hidden` y clase `group-hover:scale-105 transition-transform duration-500`.
+
+### B. Técnicas Modernas de Tailwind CSS
+- Uso de glassmorphism cuando corresponda (`bg-white/80 backdrop-blur-md border border-white/20`).
+- Sombras coloreadas o suaves (`shadow-lg shadow-indigo-500/10`).
+- Badges dinámicos con fondos semitransparentes (`bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20`).
+
+### C. Patrones E-Commerce Enfocados en Conversión
+- **Trust Indicators:** Badges de envío gratis, valoraciones en estrellas (`LucideStar`), contador de stock limitado.
+- **Llamados a la Acción (CTA) Claros:** Botones primarios bien diferenciados con feedback al hacer clic (`active:scale-95`).
+- **Estados Vacíos y de Carga:** Soporte para esqueletos de carga (`animate-pulse`) o layouts sin datos (*empty states*).
+
+---
+
+## 4. Estructura Prompt de Instrucción para la IA
+
+```text
+Actúa como un Diseñador Senior de UI/UX y Desarrollador Frontend experto en React y Tailwind CSS.
+
+TAREA:
+Crea la nueva sección: [NOMBRE_DE_LA_SECCIÓN, ej. "Hero Carousel", "Product Grid", "Cart Drawer", "Checkout"].
+
+REQUISITOS DE CONTINUIDAD:
+1. Revisa los patrones de mi código previo (colores, bordes, tipografía, uso de lucide-react).
+2. Mantén la misma estética general para que encaje a la perfección.
+
+REQUISITOS DE MEJORA:
+1. Agrega microinteracciones (hover, focus, active, smooth transitions).
+2. Diseña con un enfoque 100% Mobile-First y Responsive.
+3. Optimiza los layouts para conversión en e-commerce (jerarquía clara, CTAs visibles, elementos visuales limpios).
+```
