@@ -1,111 +1,103 @@
-# 🛒 APex E-commerce — Tienda Online de Tecnología y Gaming
+# APex E-commerce — Plataforma de Comercio Electrónico
 
-Tienda en línea de laptops, componentes de PC, periféricos gamer y monitores, construida con **React + Vite + Tailwind CSS** en el frontend y **Express + Prisma + PostgreSQL (Neon)** en el backend. Despliegue en **Vercel** (front) y **Render** (back).
+Plataforma de comercio electrónico especializada en tecnología y hardware de cómputo (laptops, componentes de PC, periféricos gamer y monitores). Desarrollada con una arquitectura moderna basada en **React + Vite + Tailwind CSS** en el frontend y **Express + Prisma + PostgreSQL (Neon)** en el backend, con despliegue en **Vercel** y **Render**.
 
-> 🎓 Proyecto académico. Incluye cuentas de demostración con credenciales débiles por diseño intencional. **No usar en producción sin rotar secretos y endurecer la configuración.**
-
----
-
-## 📋 Índice
-
-- [🚀 Características](#-características)
-- [🏗️ Arquitectura y stack](#️-arquitectura-y-stack)
-- [📁 Estructura del repositorio](#-estructura-del-repositorio)
-- [🔧 Requisitos previos](#-requisitos-previos)
-- [💻 Instalación y ejecución local](#-instalación-y-ejecución-local)
-- [⚙️ Variables de entorno](#️-variables-de-entorno)
-- [🗄️ Base de datos (Prisma + Neon)](#️-base-de-datos-prisma--neon)
-- [🔐 Autenticación y sesiones](#-autenticación-y-sesiones)
-- [🛣️ Rutas de la API](#️-rutas-de-la-api)
-- [☁️ Despliegue (Vercel + Render)](#-despliegue-vercel--render)
-- [🛡️ Seguridad](#️-seguridad)
-- [👥 Cuentas demo (académico)](#-cuentas-demo-académico)
-- [🤝 Contribución](#-contribución)
-- [📄 Licencia](#-licencia)
+> ⚠️ Nota: Este proyecto tiene fines académicos. Incluye cuentas de demostración con credenciales débiles por diseño intencional. No se recomienda su uso en entornos de producción sin realizar las rotaciones de secretos y el endurecimiento de seguridad indicados en este documento.
 
 ---
 
-## 🚀 Características
+## Tabla de contenidos
 
-- **Catálogo de productos** con categorías, marcas, especificaciones técnicas y filtros.
-- **Búsqueda por especificaciones** (JSONB en PostgreSQL).
-- **Carrito de compras** con validación de stock en tiempo real.
-- **Autenticación JWT** (access token de 15 min + refresh token de 7 días en cookie `httpOnly`).
-- **OAuth con Google** (Passport.js).
-- **Recuperación de contraseña** mediante tokens de un solo uso (válidos 1 hora).
-- **Panel de administración** con roles `CUSTOMER`, `ADMIN` y `SUPER_ADMIN`:
-  - Gestión de usuarios, productos, categorías, marcas y reseñas.
-  - Gestión de órdenes y pagos simulados.
-  - Ajuste de inventario con registro de movimientos de stock.
-- **Subida de imágenes de productos** con validación por magic bytes (no solo MIME).
-- **Direcciones y órdenes** del usuario autenticado.
-- **Reseñas de productos** con verificación de comprador.
-
----
-
-## 🏗️ Arquitectura y stack
-
-| Capa | Tecnología |
-|------|------------|
-| Frontend | React 19 + Vite + Tailwind CSS v4 + React Router DOM |
-| Backend | Express 5 + Node.js (ESM) |
-| Base de datos | PostgreSQL (Neon) + Prisma ORM |
-| Autenticación | JWT (access + refresh), bcrypt, Passport.js (Google OAuth) |
-| Despliegue Front | Vercel |
-| Despliegue Back | Render |
-| Validación de entrada | Zod |
-| Rate limiting | express-rate-limit |
-
-### Flujo de autenticación
-
-1. El cliente se loguea → el backend devuelve **access token** (en cuerpo, 15 min) y establece **refresh token** en cookie `httpOnly`, `secure`, `sameSite=none` (7 días).
-2. Cada petición al API incluye el access token en `Authorization: Bearer`.
-3. Si el access token expira (401), el frontend llama a `/auth/refresh` usando la cookie de refresh.
-4. Los refresh tokens se almacenan **hasheados (SHA-256)** en la tabla `RefreshToken` de la base de datos.
+1. [Descripción del proyecto](#descripción-del-proyecto)
+2. [Arquitectura y pila tecnológica](#arquitectura-y-pila-tecnológica)
+3. [Estructura del repositorio](#estructura-del-repositorio)
+4. [Requisitos previos](#requisitos-previos)
+5. [Instalación y ejecución en entorno local](#instalación-y-ejecución-en-entorno-local)
+6. [Variables de entorno](#variables-de-entorno)
+7. [Base de datos (Prisma + PostgreSQL)](#base-de-datos-prisma--postgresql)
+8. [Autenticación y gestión de sesiones](#autenticación-y-gestión-de-sesiones)
+9. [Endpoints de la API](#endpoints-de-la-api)
+10. [Despliegue en producción (Vercel + Render)](#despliegue-en-producción-vercel--render)
+11. [Consideraciones de seguridad](#consideraciones-de-seguridad)
+12. [Cuentas de demostración (entorno académico)](#cuentas-de-demostración-entorno-académico)
+13. [Contribución](#contribución)
+14. [Licencia](#licencia)
 
 ---
 
-## 📁 Estructura del repositorio
+## Descripción del proyecto
+
+APex E-commerce es una tienda en línea que permite a los usuarios navegar por un catálogo de productos tecnológicos, agregar artículos al carrito, realizar pedidos y gestionar su perfil personal. El sistema incluye un panel de administración con control de acceso basado en roles (`CUSTOMER`, `ADMIN`, `SUPER_ADMIN`) para la gestión de usuarios, productos, categorías, marcas, órdenes y reseñas.
+
+Entre sus funcionalidades destacan:
+
+- Catálogo de productos con filtros por categoría, marca y especificaciones técnicas.
+- Carrito de compras con validación de stock en tiempo real.
+- Autenticación mediante JWT (access token de corta duración y refresh token en cookie `httpOnly`).
+- Inicio de sesión con OAuth de Google (Passport.js).
+- Recuperación de contraseña mediante tokens de un solo uso con vigencia limitada.
+- Panel de administración para gestión de inventario, órdenes, pagos simulados y usuarios.
+- Subida de imágenes de productos con validación de integridad mediante magic bytes.
+- Registro de movimientos de stock y auditoría de cambios en órdenes.
+
+---
+
+## Arquitectura y pila tecnológica
+
+| Capa | Tecnología | Propósito |
+|------|------------|-----------|
+| Frontend | React 19, Vite, Tailwind CSS v4, React Router DOM | Interfaz de usuario y navegación del cliente |
+| Backend | Express 5, Node.js (ESM) | API REST y lógica de negocio |
+| Base de datos | PostgreSQL (Neon), Prisma ORM | Almacenamiento relacional y mapeo objeto-relacional |
+| Autenticación | JWT, bcrypt, Passport.js (Google OAuth) | Gestión de identidades y sesiones |
+| Validación de entrada | Zod | Esquemas de validación en peticiones entrantes |
+| Rate limiting | express-rate-limit | Protección contra fuerza bruta en endpoints sensibles |
+| Despliegue Frontend | Vercel | Hospedaje del cliente estático |
+| Despliegue Backend | Render | Hospedaje del servidor API |
+
+---
+
+## Estructura del repositorio
 
 ```
 APex/
-├── backend/                    # API Express + Prisma
+├── backend/                          # API REST con Express y Prisma
 │   ├── prisma/
-│   │   ├── schema.prisma       # Modelo de datos
-│   │   ├── migrations/         # Migraciones SQL
-│   │   └── seed*.js            # Seeders (categorías, productos, usuarios demo)
+│   │   ├── schema.prisma             # Definición del modelo de datos
+│   │   ├── migrations/               # Migraciones SQL versionadas
+│   │   └── seed*.js                  # Scripts de siembra de datos
 │   ├── src/
-│   │   ├── config/             # Prisma client, Passport (Google)
-│   │   ├── middleware/         # authenticate, authorize, validate (Zod)
-│   │   └── modules/            # auth, products, profile, cart, admin, reviews
-│   ├── .env                    # Variables de entorno (NO subir a Git)
+│   │   ├── config/                   # Configuración de Prisma y Passport
+│   │   ├── middleware/               # Autenticación, autorización y validación
+│   │   └── modules/                  # Módulos de dominio (auth, products, profile, cart, admin, reviews)
+│   ├── .env                          # Variables de entorno (no versionado)
 │   └── package.json
 ├── frontend/
-│   └── app/                    # Frontend React + Vite
+│   └── app/                          # Cliente React con Vite
 │       ├── src/
-│       │   ├── lib/api.js      # Cliente HTTP centralizado (fetch + reintentos)
-│       │   ├── services/       # Servicios de API (auth, products, cart, profile, admin)
-│       │   ├── pages/          # Páginas (landing, auth, perfil, admin, checkout)
-│       │   ├── components/     # Componentes reutilizables y rutas protegidas
-│       │   └── context/        # AuthContext, CartContext, FavoritesContext
-│       ├── .env                # VITE_API_URL (NO subir a Git)
+│       │   ├── lib/api.js            # Cliente HTTP centralizado
+│       │   ├── services/             # Capa de servicios de la API
+│       │   ├── pages/                # Vistas de la aplicación
+│       │   ├── components/           # Componentes reutilizables y rutas protegidas
+│       │   └── context/              # Contextos de React (auth, carrito, favoritos)
+│       ├── .env                      # Variables de entorno (no versionado)
 │       └── package.json
-├── docs/                       # Documentación adicional (.docx)
+├── docs/                             # Documentación complementaria
 └── README.md
 ```
 
 ---
 
-## 🔧 Requisitos previos
+## Requisitos previos
 
-- **Node.js 18+** y **npm**
-- Cuenta en **Neon** (o cualquier PostgreSQL) para la base de datos
-- Cuenta en **Google Cloud Console** (opcional, para OAuth de Google)
-- Cuenta en **Render** (backend) y **Vercel** (frontend) para desplegar
+- Node.js 18 o superior y npm.
+- Cuenta activa en Neon (o proveedor de PostgreSQL compatible).
+- Cuenta en Google Cloud Console (opcional, para habilitar el inicio de sesión con Google).
+- Cuentas en Render (backend) y Vercel (frontend) para despliegue en producción.
 
 ---
 
-## 💻 Instalación y ejecución local
+## Instalación y ejecución en entorno local
 
 ### 1. Clonar el repositorio
 
@@ -114,7 +106,7 @@ git clone https://github.com/RayDev900/E-commerce.git
 cd E-commerce
 ```
 
-### 2. Backend
+### 2. Configurar el backend
 
 ```bash
 cd APex/backend
@@ -122,26 +114,27 @@ cd APex/backend
 # Instalar dependencias
 npm install
 
-# Copiar el archivo de entorno de ejemplo y editarlo con tus valores
+# Copiar la plantilla de variables de entorno
 cp .env.example .env
-# Edita .env con tu DATABASE_URL, JWT secrets, GOOGLE_CLIENT_SECRET, etc.
 
-# Generar cliente de Prisma
+# Editar .env con los valores correspondientes (DATABASE_URL, JWT secrets, etc.)
+
+# Generar el cliente de Prisma
 npx prisma generate
 
-# Ejecutar migraciones
+# Aplicar migraciones de base de datos
 npx prisma migrate deploy
 
-# Sembrar base de datos (crea superadmin y cuentas demo)
+# Sembrar datos iniciales (superadmin y cuentas de demostración)
 npm run db:seed
 
-# Iniciar en modo desarrollo
+# Iniciar el servidor en modo desarrollo
 npm run dev
 ```
 
-El backend corre por defecto en `http://localhost:4000`.
+El backend estará disponible en `http://localhost:4000`.
 
-### 3. Frontend
+### 3. Configurar el frontend
 
 ```bash
 cd APex/frontend/app
@@ -149,41 +142,42 @@ cd APex/frontend/app
 # Instalar dependencias
 npm install
 
-# Copiar el archivo de entorno de ejemplo y editarlo
+# Copiar la plantilla de variables de entorno
 cp .env.example .env
-# Edita .env con VITE_API_URL=http://localhost:4000/api
 
-# Iniciar en modo desarrollo
+# Editar .env con VITE_API_URL=http://localhost:4000/api
+
+# Iniciar el servidor de desarrollo
 npm run dev
 ```
 
-El frontend corre por defecto en `http://localhost:5173`.
+El frontend estará disponible en `http://localhost:5173`.
 
 ---
 
-## ⚙️ Variables de entorno
+## Variables de entorno
 
 ### Backend (`APex/backend/.env`)
 
 ```env
 PORT=4000
 
-# JWT (genera valores aleatorios de al menos 64 bytes hexadecimales)
+# Secretos JWT (generar valores aleatorios de al menos 64 bytes hexadecimales)
 JWT_ACCESS_SECRET=TU_JWT_ACCESS_SECRET
 JWT_REFRESH_SECRET=TU_JWT_REFRESH_SECRET
 
-# Google OAuth (obtén credenciales en Google Cloud Console)
+# OAuth de Google (credenciales obtenidas en Google Cloud Console)
 GOOGLE_CLIENT_ID=TU_CLIENT_ID.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=TU_CLIENT_SECRET
 GOOGLE_CALLBACK_URL=http://localhost:4000/api/auth/google/callback
 
-# Frontend (para redirecciones de OAuth)
+# URL del frontend (utilizada para redirecciones de OAuth)
 CLIENT_URL=http://localhost:5173
 
-# Seed Admin (solo desarrollo/local)
+# Credenciales del superadministrador inicial (solo entorno local)
 SEED_ADMIN_EMAIL=admin@ejemplo.com
 SEED_ADMIN_PASSWORD=CambiarPorContraseñaFuerte123!
-SEED_ADMIN_NAME=Super Admin
+SEED_ADMIN_NAME=Super Administrador
 
 # Conexión a PostgreSQL (Neon/Supabase)
 DATABASE_URL="postgresql://usuario:contraseña@host.neon.tech/db?sslmode=require"
@@ -196,163 +190,179 @@ DATABASE_URL_UNPOOLED="postgresql://usuario:contraseña@host.neon.tech/db?sslmod
 VITE_API_URL=http://localhost:4000/api
 ```
 
-> ⚠️ **Nunca subas archivos `.env` con valores reales a Git.** Ambos `.gitignore` ya ignoran `.env`. Usa los archivos `.env.example` como plantilla.
+> **Importante:** Los archivos `.env` no deben subirse al repositorio. Ambos proyectos incluyen un `.gitignore` que los excluye. Utilice los archivos `.env.example` como referencia para configurar su entorno.
 
 ---
 
-## 🗄️ Base de datos (Prisma + Neon)
+## Base de datos (Prisma + PostgreSQL)
 
-El esquema principal incluye:
+El modelo de datos incluye las siguientes entidades principales:
 
-- **User** — roles `CUSTOMER`, `ADMIN`, `SUPER_ADMIN`; proveedores `LOCAL`, `GOOGLE`, `GITHUB`.
-- **Product** — productos con SKU, precio, especificaciones JSONB, stock, imágenes.
-- **Category / Brand** — organización del catálogo.
-- **Order / OrderItem / Payment** — órdenes y pagos simulados.
-- **Address** — direcciones de envío del usuario.
-- **Cart / CartItem** — carrito de compras.
-- **Review** — reseñas con verificación de comprador.
-- **RefreshToken / PasswordResetToken** — gestión de sesiones y recuperación de contraseña.
+- **User** — Usuarios del sistema con roles `CUSTOMER`, `ADMIN`, `SUPER_ADMIN` y proveedores `LOCAL`, `GOOGLE`, `GITHUB`.
+- **Product** — Productos con SKU, precio, especificaciones en formato JSONB, stock y relación con imágenes.
+- **Category / Brand** — Organización jerárquica del catálogo.
+- **Order / OrderItem / Payment** — Órdenes de compra, ítems y registros de pago simulados.
+- **Address** — Direcciones de envío asociadas a usuarios.
+- **Cart / CartItem** — Carrito de compras por usuario.
+- **Review** — Reseñas de productos con verificación de comprador.
+- **RefreshToken / PasswordResetToken** — Gestión de sesiones y recuperación de contraseña.
 
 Comandos útiles de Prisma:
 
 ```bash
-npx prisma generate          # Generar cliente Prisma
+npx prisma generate          # Generar el cliente de Prisma
 npx prisma migrate deploy    # Aplicar migraciones en producción
-npx prisma db push           # Sincronizar esquema sin migraciones
-npx prisma studio            # Interfaz visual para explorar la BD
-npm run db:seed              # Sembrar datos de demostración
+npx prisma db push           # Sincronizar el esquema sin migraciones
+npx prisma studio            # Interfaz visual para consultar la base de datos
+npm run db:seed              # Cargar datos de demostración
 ```
 
 ---
 
-## 🔐 Autenticación y sesiones
+## Autenticación y gestión de sesiones
 
-| Token | Almacenamiento | Expiración | Uso |
-|-------|---------------|------------|-----|
-| Access token | Memoria JS (frontend) | 15 min | Autorización en peticiones API |
-| Refresh token | Cookie `httpOnly`, `secure`, `sameSite=none` | 7 días | Renovar access token |
+La autenticación se basa en un esquema de dos tokens:
 
-- Las contraseñas se hashean con **bcrypt** (costo 10).
-- Los refresh tokens se almacenan hasheados (SHA-256) en la base de datos.
+| Token | Almacenamiento | Vigencia | Uso |
+|-------|---------------|----------|-----|
+| Access token | Memoria del cliente (JavaScript) | 15 minutos | Autorización en peticiones a la API |
+| Refresh token | Cookie `httpOnly`, `secure`, `sameSite=none` | 7 días | Renovación del access token |
+
+Medidas de seguridad implementadas:
+
+- Las contraseñas de los usuarios se hashean con **bcrypt** (factor de costo 10).
+- Los refresh tokens se almacenan hasheados (SHA-256) en la tabla `RefreshToken` de la base de datos.
 - El cambio de contraseña invalida todos los refresh tokens activos del usuario.
-- Endpoints de auth tienen **rate limiting** (máximo 5–10 intentos por ventana de 15 min).
+- Los endpoints de autenticación cuentan con **rate limiting** (máximo 5 a 10 intentos por ventana de 15 minutos).
 
 ---
 
-## 🛣️ Rutas de la API (resumen)
+## Endpoints de la API
 
-### Autenticación (públicas con rate limit)
-- `POST /api/auth/register` — registro de usuario
-- `POST /api/auth/login` — login (devuelve access token + cookie de refresh)
-- `POST /api/auth/refresh` — renovar access token
-- `POST /api/auth/logout` — cerrar sesión
-- `POST /api/auth/forgot-password` — solicitar recuperación
-- `POST /api/auth/reset-password` — restablecer contraseña
-- `GET /api/auth/google` — iniciar OAuth Google
-- `GET /api/auth/google/callback` — callback de Google
+### Autenticación (públicos, con rate limiting)
 
-### Productos (públicos de lectura, escritura solo admin)
-- `GET /api/products` — listar productos activos
-- `GET /api/products/featured` — productos destacados
-- `GET /api/products/category/:category` — productos por categoría
-- `GET /api/products/slug/:slug` — producto por slug
-- `GET /api/products/:productId` — detalle de producto
-- `POST /api/products` — crear producto (ADMIN)
-- `PUT /api/products/:productId` — actualizar producto (ADMIN)
-- `DELETE /api/products/:productId` — eliminar producto (ADMIN)
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| POST | `/api/auth/register` | Registro de nuevo usuario |
+| POST | `/api/auth/login` | Inicio de sesión (devuelve access token y establece cookie de refresh) |
+| POST | `/api/auth/refresh` | Renovación de access token |
+| POST | `/api/auth/logout` | Cierre de sesión |
+| POST | `/api/auth/forgot-password` | Solicitud de recuperación de contraseña |
+| POST | `/api/auth/reset-password` | Restablecimiento de contraseña mediante token |
+| GET | `/api/auth/google` | Inicio de flujo de OAuth con Google |
+| GET | `/api/auth/google/callback` | Callback de autenticación de Google |
+
+### Productos (lectura pública; escritura restringida a administradores)
+
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| GET | `/api/products` | Listar productos activos |
+| GET | `/api/products/featured` | Obtener productos destacados |
+| GET | `/api/products/category/:category` | Filtrar productos por categoría |
+| GET | `/api/products/slug/:slug` | Obtener producto por slug |
+| GET | `/api/products/:productId` | Detalle de un producto |
+| POST | `/api/products` | Crear producto (rol ADMIN/SUPER_ADMIN) |
+| PUT | `/api/products/:productId` | Actualizar producto (rol ADMIN/SUPER_ADMIN) |
+| DELETE | `/api/products/:productId` | Eliminar producto (rol ADMIN/SUPER_ADMIN) |
 
 ### Perfil y carrito (requieren autenticación)
-- `GET /api/profile/orders` — mis órdenes
-- `POST /api/profile/orders` — crear orden desde carrito
-- `GET /api/cart` — ver carrito
-- `POST /api/cart/items` — agregar al carrito
 
-### Admin (requieren `authenticate` + `authorize("ADMIN", "SUPER_ADMIN")`)
-- `GET /api/admin/dashboard/stats` — estadísticas
-- `GET /api/admin/users` — listar usuarios
-- `POST /api/admin/users` — crear usuario
-- `GET /api/admin/products` — productos (incluidos inactivos)
-- `GET /api/admin/orders` — todas las órdenes
-- `PATCH /api/admin/orders/:id/status` — cambiar estado de orden
-- `PATCH /api/admin/orders/:id/payment` — aprobar/rechazar pago (simulado)
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| GET | `/api/profile/orders` | Listar órdenes del usuario autenticado |
+| POST | `/api/profile/orders` | Crear orden a partir del carrito |
+| GET | `/api/cart` | Obtener contenido del carrito |
+| POST | `/api/cart/items` | Agregar producto al carrito |
+
+### Administración (requieren autenticación y rol ADMIN o SUPER_ADMIN)
+
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| GET | `/api/admin/dashboard/stats` | Estadísticas del panel de administración |
+| GET | `/api/admin/users` | Listar usuarios del sistema |
+| POST | `/api/admin/users` | Crear usuario |
+| GET | `/api/admin/products` | Listar productos (incluidos inactivos) |
+| GET | `/api/admin/orders` | Listar todas las órdenes |
+| PATCH | `/api/admin/orders/:id/status` | Actualizar estado de una orden |
+| PATCH | `/api/admin/orders/:id/payment` | Aprobar o rechazar pago (simulado) |
 
 ---
 
-## ☁️ Despliegue (Vercel + Render)
+## Despliegue en producción (Vercel + Render)
 
 ### Backend en Render
 
-1. Conecta tu repositorio de GitHub a Render.
-2. Crea un **Web Service** apuntando a la carpeta `APex/backend`.
-3. Comando de build: `npm install && npx prisma generate`
-4. Comando de start: `npm start`
-5. Agrega todas las variables de entorno en Render (no subas el `.env`).
-6. Configura `FRONT_URL` con el dominio de tu frontend en Vercel para que el CORS funcione.
+1. Conecte el repositorio de GitHub a Render.
+2. Cree un servicio de tipo **Web Service** apuntando al directorio `APex/backend`.
+3. Configure el comando de build: `npm install && npx prisma generate`.
+4. Configure el comando de inicio: `npm start`.
+5. Agregue todas las variables de entorno en el panel de Render (no suba el archivo `.env`).
+6. Defina la variable `FRONT_URL` con el dominio de su frontend en Vercel para que el CORS funcione correctamente.
 
 ### Frontend en Vercel
 
-1. Conecta tu repositorio de GitHub a Vercel.
-2. Configura el directorio raíz como `APex/frontend/app`.
-3. Agrega la variable `VITE_API_URL` con la URL de tu backend en Render (terminando en `/api`).
-4. Despliega.
+1. Conecte el repositorio de GitHub a Vercel.
+2. Configure el directorio raíz del proyecto como `APex/frontend/app`.
+3. Agregue la variable de entorno `VITE_API_URL` con la URL de su backend en Render (terminando en `/api`).
+4. Ejecute el despliegue.
 
 ---
 
-## 🛡️ Seguridad
+## Consideraciones de seguridad
 
-Implementado en el repositorio:
+Se han implementado las siguientes medidas en el código del repositorio:
 
-- ✅ Archivos `.env` ignorados en Git (`.gitignore` en front y back).
-- ✅ Archivos `.env.example` con valores falsos para onboarding.
-- ✅ `helmet` para cabeceras de seguridad (CSP, HSTS, `X-Content-Type-Options`, etc.).
-- ✅ CORS configurado con orígenes específicos (no `*`).
-- ✅ Rate limiting en rutas de autenticación.
-- ✅ Contraseñas hasheadas con bcrypt.
-- ✅ Refresh tokens en cookies `httpOnly` y almacenados hasheados en BD.
-- ✅ Manejo de errores sin expón stack traces al cliente en producción.
-- ✅ Source maps deshabilitados en el build de Vite (`build.sourcemap: false`).
-- ✅ Validación de entrada con Zod en todas las rutas mutantes.
+- Archivos `.env` excluidos del control de versiones mediante `.gitignore` en frontend y backend.
+- Plantillas `.env.example` con valores de ejemplo para la configuración inicial.
+- Uso de `helmet` para cabeceras de seguridad (CSP, HSTS, `X-Content-Type-Options`, entre otras).
+- Configuración de CORS con orígenes específicos (no se permite `*`).
+- Rate limiting en endpoints de autenticación.
+- Hash de contraseñas con bcrypt.
+- Refresh tokens en cookies `httpOnly` y almacenados hasheados en la base de datos.
+- Manejo de errores que no expone stack traces ni rutas internas al cliente en producción.
+- Source maps deshabilitados en la compilación de Vite (`build.sourcemap: false`).
+- Validación de entrada con esquemas Zod en todas las rutas mutantes.
 
-### Pendiente por rotar (si el repositorio fue expuesto públicamente antes)
+### Rotación de secretos recomendada
 
-Los siguientes secretos estuvieron en el `.env` local o historial antiguo. **Deben rotarse** en sus proveedores externos:
+Si el repositorio ha estado expuesto públicamente, los siguientes secretos deben considerarse comprometidos y rotarse en sus respectivos proveedores externos:
 
-1. `JWT_ACCESS_SECRET` y `JWT_REFRESH_SECRET` (Render → Environment Variables)
-2. `GOOGLE_CLIENT_SECRET` (Google Cloud Console)
-3. `DATABASE_URL` / `DATABASE_URL_UNPOOLED` (Neon — rotar contraseña de la BD)
-4. `SEED_ADMIN_PASSWORD` y cuentas demo `Demo1234!` (base de datos Neon)
+1. `JWT_ACCESS_SECRET` y `JWT_REFRESH_SECRET` — variables de entorno en Render.
+2. `GOOGLE_CLIENT_SECRET` — Google Cloud Console.
+3. `DATABASE_URL` y `DATABASE_URL_UNPOOLED` — contraseña de la base de datos en Neon.
+4. `SEED_ADMIN_PASSWORD` y contraseñas de cuentas demo — base de datos en Neon.
 
-Después de rotar, borra las sesiones activas: `DELETE FROM "refresh_tokens";` en Neon y reinicia el backend.
+Después de rotar los secretos, se recomienda invalidar las sesiones activas eliminando los registros de la tabla `refresh_tokens` en la base de datos y reiniciar el servicio backend.
 
 ---
 
-## 👥 Cuentas demo (académico)
+## Cuentas de demostración (entorno académico)
 
-El seeder crea cuentas de demostración con credenciales débiles por decisión intencional del proyecto académico:
+El script de siembra crea cuentas de demostración con credenciales débiles por decisión intencional del proyecto académico:
 
-| Correo | Rol | Contraseña |
-|--------|-----|------------|
+| Correo electrónico | Rol | Contraseña |
+|--------------------|-----|------------|
 | `demo-admin@apex.com` | ADMIN | `Demo1234!` |
 | `demo-super@apex.com` | SUPER_ADMIN | `Demo1234!` |
 | `demo-user@apex.com` | CUSTOMER | `Demo1234!` |
 
-> ⚠️ Estas cuentas **no deben usarse en producción**. Si vas a exponer el proyecto en internet real, elimínalas o cámbialas por credenciales fuertes.
+> **Advertencia:** Estas cuentas no son aptas para entornos de producción. Si se expone el proyecto en internet, se deben eliminar o reemplazar por credenciales seguras.
 
 ---
 
-## 🤝 Contribución
+## Contribución
 
-1. Haz un fork del repositorio.
-2. Crea una rama: `git checkout -b feature/nombre-de-tu-feature`
-3. Commit tus cambios: `git commit -m "feat: descripción"`
-4. Push a la rama: `git push origin feature/nombre-de-tu-feature`
-5. Abre un Pull Request.
+1. Realice un fork del repositorio.
+2. Cree una rama para su funcionalidad: `git checkout -b feature/nombre-de-la-funcionalidad`.
+3. Confirme sus cambios: `git commit -m "feat: descripción del cambio"`.
+4. Envíe su rama: `git push origin feature/nombre-de-la-funcionalidad`.
+5. Abra un Pull Request para revisión.
 
 ---
 
-## 📄 Licencia
+## Licencia
 
-Este proyecto es de carácter académico y se distribuye bajo licencia libre para uso educativo.
+Este proyecto se distribuye con fines educativos y académicos.
 
 ---
 
