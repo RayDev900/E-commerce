@@ -1,5 +1,0 @@
-feat: add Footer and Ofertas components, implement API client for session management
-
-- Created Footer component for site information and newsletter subscription.
-- Developed Ofertas component for weekly offers with countdown and product categories.
-- Implemented apiClient for handling API requests and session refresh logic.
