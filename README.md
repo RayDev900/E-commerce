@@ -360,11 +360,5 @@ El script de siembra crea cuentas de demostración con credenciales débiles por
 
 ---
 
-## Licencia
-
-Este proyecto se distribuye con fines educativos y académicos.
-
----
-
 **Autor:** RayDev900  
 **Repositorio:** [https://github.com/RayDev900/E-commerce](https://github.com/RayDev900/E-commerce)
